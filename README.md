@@ -12,7 +12,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m recon demo
 ```
 
-Open `out/index.html` in a browser. Filter to **Signed variances**, expand a
+Open `out/index.html` in a browser. Replay the two-day-late corrections and
+inspect the displayed source event versions. Filter to **Signed variances**, expand a
 batch, and compare the processor deposit to the corrected journal. Filter to
 **Quarantined source**: one contradictory event version blocks its batch even
 though that version did not overwrite valid history. The full machine-readable

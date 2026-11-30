@@ -49,21 +49,44 @@ def report_html(report):
                     f'<span>{escape(status)}</span> <b>{variance:+,} {escape(currency)} minor units</b></summary>'
                     f'<p>{escape(explanation)}</p><p>Latest {events:,} events · journal {net:,} · statement {deposit:,}'
                     f' · maximum arrival lag {late} days · initial signed variance {previous:+,}.</p></details>')
+    example = report["late_reconciliation_example"]
+    batch = escape(example["batch"])
+    prior = report["initial_closes"][example["batch"]]
+    rows_html = "".join(
+        '<tr><td><code>' + escape(item["event"]) + '</code></td>'
+        '<td>' + escape(item["kind"]) + '</td>'
+        f'<td>{item["first"]:,} → {item["latest"]:,}</td>'
+        '<td>' + escape(item["arrival"]) + '</td></tr>'
+        for item in report["late_source_sample"]
+    )
+    drill = f'''<section id="replay"><h2>Replay the late correction</h2>
+<p><code>{batch}</code> has the same deposit statement in both snapshots. Choose the journal observation to check why the variance changes.</p>
+<fieldset><legend>Journal observation</legend>
+<label><input type="radio" name="phase" value="before" checked> Original delivery</label>
+<label><input type="radio" name="phase" value="after"> Include the two-day-late corrections</label>
+</fieldset>
+<p>Signed variance: <strong id="variance" data-before="{prior}" data-after="0" aria-live="polite">{prior:+,} minor units</strong>.</p>
+<table><caption>Sample of staged corrections for this batch</caption>
+<thead><tr><th scope="col">Event</th><th scope="col">Kind</th><th scope="col">v1 to v2 minor units</th><th scope="col">First arrived</th></tr></thead>
+<tbody>{rows_html}</tbody></table></section>'''
     return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Settlement close replay</title><style>
 *{box-sizing:border-box}body{background:#0b1522;color:#e3f0f5;font:1rem/1.45 system-ui;margin:0}
 main{max-width:60rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1{font-size:clamp(2rem,6vw,4rem);line-height:1.02;margin:1rem 0}
 small{color:#9acbd4;letter-spacing:.13em;text-transform:uppercase}p{color:#bdd1dc}details{margin:.45rem 0;padding:.7rem;background:#16283c;border-radius:.4rem}
 summary{cursor:pointer;display:list-item}summary b{color:#a7dadf}summary span{color:#f1b75e;margin:.1rem .6rem}label{display:block;margin:1.3rem 0}
-select{background:#172e49;color:white;border:1px solid #799cad;padding:.4rem;border-radius:.3rem}code{overflow-wrap:anywhere}
+fieldset{border:1px solid #799cad}fieldset label{margin:.4rem 0}table{text-align:left;border-spacing:.35rem}caption{text-align:left;color:#bdd1dc}td,th{overflow-wrap:anywhere}select{background:#172e49;color:white;border:1px solid #799cad;padding:.4rem;border-radius:.3rem}code{overflow-wrap:anywhere}
 </style><main><small>Payments engineering lab · Synthetic data · Local DuckDB</small><h1>Settlement close replay</h1>
 <p>The independent journal oracle and warehouse reconcile in integer minor units. Select an exception and expand it to inspect the journal, statement and late arrival.</p>
-<label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
+""" + drill + """<h2>Collected processor closes</h2><label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
 <option value="quarantine">Quarantined source</option><option value="balanced">Balanced closes</option></select></label>
 <p id="shown" aria-live="polite"></p>""" + "".join(rows) + """</main>
 <script>const f=document.querySelector("#filter"),rows=[...document.querySelectorAll("details[data-status]")];
 function filter(){let n=0;for(const r of rows){r.hidden=f.value!=="all"&&r.dataset.status!==f.value;if(!r.hidden)n++}
-document.querySelector("#shown").textContent=n+" closes shown";} f.addEventListener("change",filter);filter()</script></html>
+document.querySelector("#shown").textContent=n+" closes shown";} f.addEventListener("change",filter);filter();
+const v=document.querySelector("#variance"),num=new Intl.NumberFormat("en-US",{signDisplay:"exceptZero"});
+document.querySelectorAll('[name="phase"]').forEach(r=>r.addEventListener("change",()=>{
+v.textContent=num.format(Number(v.dataset[r.value]))+" minor units";}));</script></html>
 """
 
 
@@ -120,6 +143,9 @@ def run_demo(output, count, seed):
     reopen = [row[0] for row in closes if row[7] == 2 and row[6] == 0 and initial_closes[row[0]] != 0
               and row[8] == "balanced"]
     require(bool(reopen), "fixture should show late correction resolving a close")
+    corrections = [{"event": event.event_id, "kind":event.kind, "first":event.cents,
+                    "latest":latest[event.event_id].cents, "arrival":latest[event.event_id].ingested_day}
+                   for event in originals if event.batch == reopen[0] and latest[event.event_id].version == 2]
     report = {
         "seed": seed, "engine": duckdb.__version__, "python": platform.python_version(),
         "platform": platform.platform(), "runtime_seconds": round(time.perf_counter() - began, 3),
@@ -130,7 +156,7 @@ def run_demo(output, count, seed):
         "verified": ["same-run replay", "manifest binding", "process crash after stage",
                     "process crash after merge", "reversed manifest order", "overlap single writer",
                     "exact independent oracle", "signed statement variances"],
-        "close_rows": closes, "initial_closes": initial_closes,
+        "close_rows": closes, "initial_closes": initial_closes, "late_source_sample": corrections[:4],
     }
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (output / "index.html").write_text(report_html(report), encoding="utf-8")
