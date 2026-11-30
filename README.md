@@ -40,6 +40,8 @@ evidence is in `out/report.json`. To run again, choose a new directory with
   network, hosted credentials, or cloud spend. **No PySpark, BigQuery,
   Airflow, cloud scan savings, or production throughput claim.**
 
+See the [verified run and raw evidence](evidence/README.md).
+
 Read the [architecture decision](docs/architecture.md) for the failure model and
 cloud migration trade-offs. Reproduction commands and generated raw JSON make
 the measured results independently inspectable.
