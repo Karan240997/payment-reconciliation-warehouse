@@ -23,6 +23,32 @@ Open `out/index.html`. Replay the two-day-late correction and inspect the source
 
 [Raw run and reproduction](evidence/README.md) · [SQL](recon/schema.sql) · [Executable assertions](tests/test_warehouse.py) · [Decision record](docs/architecture.md) · [CI](.github/workflows/ci.yml)
 
+## Incident drill: a smaller refresh double-counts the same capture
+
+Run `python -m recon.partition_drill` after installing the requirements.
+The lab passes synthetic Parquet through the real DuckDB ingestion and close
+views, then checks a reference date-partition replacement against the full
+row image. A correction moves a 10,000-minor-unit USD capture from January's
+Orbit close to February's Nova close; an identical delivery repeats. Replacing
+only the destination preserves the stale source row and shows **24,700 USD
+minor units instead of 14,700**. The check counts two copies of the same event
+ID in that broken result.
+
+| Transition | Refresh footprint | What must remain true |
+|---|---|---|
+| Version 2 moves the capture | January + February | Exactly one canonical copy. The unrelated 325 EUR row on February survives the complete date replacement. |
+| A competing version 2 points to March | January + February + March | Version 1 returns. All three closes quarantine at +10,000, −10,000 and 0 USD variance, respectively. |
+| April (unrelated) | Not refreshed | Exact canonical and close rows remain unchanged; its USD close still balances. |
+
+**Decision:** resolve candidate dates from incoming and retained event history
+before pruning the output. Determine canonical winners and competing versions
+across the whole event identity rather than filtering source history to a
+single close date. Replace complete date images, including other processors
+and currencies on those dates. Verify both canonical and close rows against
+an unpruned rebuild, then separately validate an atomic publication mechanism
+on the target warehouse. The simulated replacement is in memory; there is no
+BigQuery execution, DML, scan-cost measurement, or reduction claim.
+
 ## Data contract and failure boundaries
 
 ```text

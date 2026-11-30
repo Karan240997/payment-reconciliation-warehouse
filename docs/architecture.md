@@ -37,3 +37,20 @@ current canonical/quarantined memberships. The fallback can be neither until a
 conflict is revealed. Without that footprint the current SQL view would
 quarantine the close while its approval timeline stayed stale. Fingerprint
 comparison avoids reopening unaffected historical keys from the wider scan.
+
+## ADR 003: separate correction discovery from target date replacement
+
+A new version can move a capture across dates and processors. A conflicting
+version can additionally restore an older location. For the reference drill,
+discover touched dates conservatively from incoming payloads and all retained
+locations of those event IDs. Compute winners and quarantine with the native,
+unpruned warehouse views. Publish a complete image per affected date, not a
+slice of the touched processor/currency keys, then compare exact canonical and
+close rows to the complete view. The exercise demonstrates why a lower
+scanned-byte count without parity is not a correctness result.
+
+This conservative finder may include superseded locations, trading extra
+reads for predictable safety. The replacement here is an in-memory model,
+not a cloud transaction. A production design must bind discovery, complete
+images and publication to the same manifest/snapshot, fence writers and
+verify retry behavior and query costs independently.
