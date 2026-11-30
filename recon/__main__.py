@@ -67,7 +67,7 @@ def report_html(report):
 </fieldset>
 <p>Signed variance: <strong id="variance" data-before="{prior}" data-after="0" aria-live="polite">{prior:+,} minor units</strong>.</p>
 <table><caption>Sample of staged corrections for this batch</caption>
-<thead><tr><th scope="col">Event</th><th scope="col">Kind</th><th scope="col">v1 to v2 minor units</th><th scope="col">First arrived</th></tr></thead>
+<thead><tr><th scope="col">Event</th><th scope="col">Kind</th><th scope="col">v1 to v2 minor units</th><th scope="col">Correction arrived</th></tr></thead>
 <tbody>{rows_html}</tbody></table></section>'''
     return """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Settlement close replay</title><style>
