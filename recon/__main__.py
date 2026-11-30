@@ -40,16 +40,29 @@ def require(condition, message):
 
 def report_html(report):
     rows = []
+    previous_by_key = {tuple(row[:3]): row[6] for row in report.get("initial_close_rows", [])}
+
+    def amount(value, signed=False):
+        if value is None:
+            return "unavailable"
+        return format(value, "+," if signed else ",")
+
+    explanations = {
+        "quarantine": "Conflicting source version; fix the source before close.",
+        "missing_statement": "Processor statement required before settlement can be verified.",
+        "variance": "Compare processor statement with the corrected journal.",
+        "balanced": "Statement and latest valid journal agree.",
+    }
     for current in report["close_rows"]:
         batch, processor, currency, events, net, deposit, variance, late, status = current
-        previous = report["initial_closes"].get(batch)
-        explanation = "Conflicting source version; fix the source before close." if status == "quarantine" else (
-            "Compare processor statement with the corrected journal." if status == "variance" else
-            "Statement and latest valid journal agree.")
+        previous = (previous_by_key.get((batch, processor, currency)) if "initial_close_rows" in report
+                    else report["initial_closes"].get(batch))
+        difference = "Signed variance unavailable" if variance is None else f"{amount(variance, True)} {escape(currency)} minor units"
         rows.append(f'<details data-status="{escape(status)}"><summary><strong>{escape(batch)}</strong> '
-                    f'<span>{escape(status)}</span> <b>{variance:+,} {escape(currency)} minor units</b></summary>'
-                    f'<p>{escape(explanation)}</p><p>Latest {events:,} events · journal {net:,} · statement {deposit:,}'
-                    f' · maximum arrival lag {late} days · initial signed variance {previous:+,}.</p></details>')
+                    f'<span>{escape(status)}</span> <b>{difference}</b></summary>'
+                    f'<p>{escape(explanations[status])}</p><p>Processor {escape(processor)} · currency {escape(currency)}'
+                    f' · latest {events:,} events · journal {net:,} · statement {amount(deposit)}'
+                    f' · maximum arrival lag {late} days · initial signed variance {amount(previous, True)}.</p></details>')
     example = report["late_reconciliation_example"]
     batch = escape(example["batch"])
     prior = report["initial_closes"][example["batch"]]
@@ -79,8 +92,8 @@ summary{cursor:pointer;display:list-item}summary b{color:#a7dadf}summary span{co
 fieldset{border:1px solid #799cad}fieldset label{margin:.4rem 0}table{text-align:left;border-spacing:.35rem}caption{text-align:left;color:#bdd1dc}td,th{overflow-wrap:anywhere}select{background:#172e49;color:white;border:1px solid #799cad;padding:.4rem;border-radius:.3rem}code{overflow-wrap:anywhere}
 </style><main><small>Payments engineering lab · Synthetic data · Local DuckDB</small><h1>Settlement close replay</h1>
 <p>The independent journal oracle and warehouse reconcile in integer minor units. Select an exception and expand it to inspect the journal, statement and late arrival.</p>
-""" + drill + history_html(report["approved_close_drill"]) + """<h2>Collected processor closes</h2><label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
-<option value="quarantine">Quarantined source</option><option value="balanced">Balanced closes</option></select></label>
+""" + drill + (history_html(report["approved_close_drill"]) if "approved_close_drill" in report else "") + """<h2>Collected processor closes</h2><label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
+<option value="quarantine">Quarantined source</option><option value="missing_statement">Missing statement</option><option value="balanced">Balanced closes</option></select></label>
 <p id="shown" aria-live="polite"></p>""" + "".join(rows) + """</main>
 <script>const f=document.querySelector("#filter"),rows=[...document.querySelectorAll("details[data-status]")];
 function filter(){let n=0;for(const r of rows){r.hidden=f.value!=="all"&&r.dataset.status!==f.value;if(!r.hidden)n++}
@@ -138,7 +151,7 @@ def run_demo(output, count, seed):
         require(snapshot(db) == final, "order or overlap changed canonical bytes, exceptions or run ledger")
     events, quarantined, closes, runs, digest = final
     require(events == oracle, "canonical row mismatch against independent journal oracle")
-    actual = {row[0]: row[6] for row in closes if row[6] != 0}
+    actual = {row[0]: row[6] for row in closes if row[6] not in (None, 0)}
     require(actual == expected_diffs, f"signed variance mismatch: {actual}")
     require(quarantined == [("evt-000000", 2, 2)], "conflicting source versions not quarantined")
     reopen = [row[0] for row in closes if row[7] == 2 and row[6] == 0 and initial_closes[row[0]] != 0
@@ -159,11 +172,11 @@ def run_demo(output, count, seed):
         "verified": ["same-run replay", "manifest binding", "process crash after stage",
                     "process crash after merge", "reversed manifest order", "overlap single writer",
                     "exact independent oracle", "signed statement variances"],
-        "close_rows": closes, "initial_closes": initial_closes, "late_source_sample": corrections[:4],
+        "close_rows": closes, "initial_closes": initial_closes, "initial_close_rows": initial[2], "late_source_sample": corrections[:4],
     }
     (output / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (output / "index.html").write_text(report_html(report), encoding="utf-8")
-    print(json.dumps({k: v for k, v in report.items() if k not in ("close_rows", "initial_closes")}, indent=2))
+    print(json.dumps({k: v for k, v in report.items() if k not in ("close_rows", "initial_closes", "initial_close_rows")}, indent=2))
 
 
 def main():

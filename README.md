@@ -1,28 +1,50 @@
 # Payment Reconciliation Warehouse
 
-Can a finance analyst reproduce a processor close when input arrives twice,
-a refund changes two days late, and a backfill crashes after Finance signs off but before its receipt is written?
+**Decision: favor a replayable close over a faster, ambiguous close.** This synthetic DuckDB/Parquet warehouse turns repeated and corrected processor data into a reproducible close by processor, batch and currency. A close with conflicting evidence stays quarantined even when the arithmetic balances exactly.
 
-## Two-minute walkthrough
+## Run and inspect in two minutes
 
 On Linux or macOS with Python 3.12:
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m recon demo
-```
-
-Open `out/index.html` in a browser. Replay the two-day-late corrections and
-inspect the displayed source event versions. Filter to **Signed variances**, expand a
-batch, and compare the processor deposit to the corrected journal. Filter to
-**Quarantined source**: one contradictory event version blocks its batch even
-though that version did not overwrite valid history. The approval timeline below it follows a separate signed close through a two-day-late fee correction. The full machine-readable
-evidence is in `out/report.json`. To run again, choose a new directory with
-`--output`; the demo won't overwrite a prior run.
-
-```sh
 .venv/bin/python -m unittest discover -s tests -v
 ```
+
+Open `out/index.html`. Replay the two-day-late correction and inspect the source versions. Then filter to **Signed variances** to compare the processor deposit and journal, or **Quarantined source** to see conflicting data blocked from a clean close. If `out` already exists, choose a fresh `--output` directory. The machine-readable result is `out/report.json`.
+
+| Review question | Evidence |
+|---|---|
+| Does replay converge at useful fixture size? | On 30 days × two processor feeds × two currencies, all 100,000 economic rows matched the independent journal oracle. The fixture included 2,000 redeliveries, 1,000 corrections and two conflicting payloads for a single logical version. |
+| Does settlement agree? | Reproduced all five independently injected signed differences, plus the separate quarantine. A two-day-late correction moved one variance from −28 to 0 minor units. |
+| Can a writer die without publishing partial work? | Subprocess exits after staging and after merge left the prior snapshot unchanged. Restart, reversed manifests and overlapping runs converged to the same canonical hash. |
+| Can a conflict hide behind a zero variance? | A correction that can move funds to either of two closes now quarantines both targets **and** the fallback close. An orphan conflict with neither a canonical row nor a statement remains visible. |
+
+[Raw run and reproduction](evidence/README.md) · [SQL](recon/schema.sql) · [Executable assertions](tests/test_warehouse.py) · [Decision record](docs/architecture.md) · [CI](.github/workflows/ci.yml)
+
+## Data contract and failure boundaries
+
+```text
+Immutable Parquet -> owned byte snapshot + SHA-256 -> transactional observations
+                                                     |               |
+                                              version quarantine    run receipt
+                                                     |
+                               highest valid rows + conflict footprint
+                                                     |
+                  independent processor statements -> keyed close status
+```
+
+- **Identity and replay.** A run ID binds to the bytes actually read. A same-ID/same-byte replay is a no-op; a different byte sequence with the same run ID is rejected. Economic identity is event ID + version + payload; delivery metadata reduces to earliest observation time.
+- **Corrections.** Highest *unambiguous* version wins. Equivocation removes that version from canonical, keeps the previous valid row if one exists, and blocks all named targets plus the surviving fallback close. A conflict without a statement has an unknown variance, not a manufactured zero. Quarantine takes precedence over missing statements and arithmetic variance.
+- **Publication boundary.** The on-disk DuckDB write and receipt commit together. A local global writer lock gives one host an easy-to-test order; it does not supply multi-host fencing. This repo derives close status from committed data; it does not post to a settlement processor. The local sign-off binds to one immutable revision; a new affected revision invalidates the old approval for the current close, without deleting history.
+- **Independent validation.** The generator calculates expected signed deltas and retains full expected rows without using the reconciliation query. The verifier checks every canonical row and signed fixture variance, so two offsetting errors cannot pass just because the grand total matches. All arithmetic uses integer minor units and never aggregates across currencies.
+
+| Failure | Correct operator response |
+|---|---|
+| Writer dies before receipt | Inspect the last committed run; rerun the same immutable manifest and check the canonical hash. Never infer success from the staging files. |
+| Run ID reused with different bytes | Reject. Obtain the source digest and issue a new run ID; do not overwrite the previous receipt. |
+| Conflicting version or missing statement | Do not approve close. Inspect the affected keys and processor record; require an explicit resolution path before any external publish. |
 
 ## Reproduce a sign-off
 
@@ -36,24 +58,6 @@ Read the resulting timeline after the demo. The CLI returns the source versions,
 
 To sign off on an eligible revision in your own synthetic fixture, run `python -m recon sign-off DB BATCH PROCESSOR CURRENCY REVISION REVIEWER REASON`. The writer verifies the exact current revision and balanced status before it records the review. Identical duplicate approvals are harmless. Earlier approvals and reviews of outstanding exceptions are rejected. The reviewer is an input label for a local demonstration; production authentication and access control are outside this release.
 
-## What the release actually proves
+## What would change in production
 
-- Deterministic fixture: 30 days, two processor feeds, two currencies,
-  120 closes, 100,000 economic events, 2,000 redeliveries, 1,000 corrections,
-  and two contradictory payloads forming one quarantined logical version.
-- Independent signed journal oracle: exactly five seeded statement variances,
-  with signed differences preserved, plus the separate quarantine. Compares
-  every canonical row, not just row counts or totals.
-- Real process-crash simulation after stage and after merge, before the
-  receipt is written; prior snapshot remains unchanged. Restart succeeds,
-  repeated manifests become no-ops, and reversed application and overlapping
-  processes converge to the same hash and exception set under one local writer.
-- Uses DuckDB 1.4.4 reading generated local Parquet. No payment data,
-  network, hosted credentials, or cloud spend. **No PySpark, BigQuery,
-  Airflow, cloud scan savings, or production throughput claim.**
-
-See the [verified run and raw evidence](evidence/README.md).
-
-Read the [architecture decision](docs/architecture.md) for the failure model and
-cloud migration trade-offs. Reproduction commands and generated raw JSON make
-the measured results independently inspectable.
+DuckDB 1.4.4 and local Parquet are exercised. There is no BigQuery, Spark, Airflow, distributed lock, cloud scan-saving result, or production throughput claim. Before a cloud migration, add a fenced writer lease, authenticated tamper-resistant approvals, affected-key recomputation, and a parity run on the same full-row oracle. Only then compare bounded, uncached bytes processed and actual lag. No payment data, credentials, or cloud spend were used.

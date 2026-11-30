@@ -18,3 +18,22 @@ Every affected processor, currency and settlement batch retains an effective dat
 A correction carries its provenance to both the previous and new batch when it moves a financial event. Each distinct source change advances the affected close once per manifest. A sign-off cites an existing balanced revision, copies that revision’s manifest binding and stores the supplied reviewer and reason. A different reviewer cannot overwrite the approval. Concurrent approvals and ingest workers serialize under the existing local writer lock. The ledger, all affected history rows and the source receipt commit atomically. This protects against worker death at the moment immediately before receipt publication.
 
 Revision numbers reflect the actual observation order. Two different legal delivery orders can legitimately leave different historical timelines while producing the same canonical financial result. Duplicate retries against the same history must give the same timeline. An existing database created before history support acquires a clearly labeled baseline derived from its committed receipt-set digest. No historic reviewer decisions are reconstructed. Synthetic reviewer names have no authentication semantics. Production use would need authorization, tamper-resistant storage and distributed writer coordination.
+
+**Regression: conflicted net can still balance.** A contradictory correction
+can change the event's close key. Previously, the blocked set contained only
+keys carried by the contradictory payloads, and the result was driven by a
+join of canonical journal rows and statements. That left a balanced fallback
+close unblocked and hid targets without statements or canonical rows. The
+blocked footprint now includes the current canonical key for any conflicted
+event, and the result domain is the union of journal, statement and blocked
+keys. This is intentionally conservative: a conflict remains visible even if
+its version is superseded. Operator resolution, not a new arbitrary version,
+would clear that ambiguity in a production design. A missing statement yields
+a null signed variance so investigation cannot mistake lack of evidence for an
+exact balance.
+
+Revision capture also collects older observation keys for staged IDs, not only
+current canonical/quarantined memberships. The fallback can be neither until a
+conflict is revealed. Without that footprint the current SQL view would
+quarantine the close while its approval timeline stayed stale. Fingerprint
+comparison avoids reopening unaffected historical keys from the wider scan.

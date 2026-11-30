@@ -90,7 +90,7 @@ def snapshot(database):
     with serialized(database) as con:
         canonical = con.execute(f"SELECT {FIELDS} FROM canonical ORDER BY event_id").fetchall()
         failed = con.execute("SELECT event_id, version, variants FROM quarantined ORDER BY ALL").fetchall()
-        closes = con.execute("SELECT * FROM closes ORDER BY batch").fetchall()
+        closes = con.execute("SELECT * FROM closes ORDER BY batch,processor,currency").fetchall()
         runs = con.execute("SELECT count(*) FROM completed_runs").fetchone()[0]
     canonical = [tuple(cell.isoformat() if hasattr(cell, "isoformat") else cell for cell in row) for row in canonical]
     digest = hashlib.sha256(json.dumps(canonical, separators=(",", ":")).encode()).hexdigest()

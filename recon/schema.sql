@@ -28,15 +28,27 @@ WITH journal AS (
  max(ingested_day - effective_day) AS late_days
  FROM canonical GROUP BY batch,processor,currency
 ), blocked AS (
- SELECT DISTINCT o.batch,o.processor,o.currency FROM observed o JOIN quarantined q USING(event_id,version)
+ -- A conflicted correction can move money to a new close. Block the
+ -- targets named by every conflicting payload AND the surviving close
+ -- that currently contains the same event's fallback financial effect.
+ SELECT o.batch,o.processor,o.currency FROM observed o JOIN quarantined q USING(event_id,version)
+ UNION
+ SELECT c.batch,c.processor,c.currency FROM canonical c
+ WHERE EXISTS (SELECT 1 FROM quarantined q WHERE q.event_id=c.event_id)
+), close_keys AS (
+ -- An orphan conflict with no canonical row or processor statement must
+ -- still create a visible investigation, never disappear from the close.
+ SELECT batch,processor,currency FROM journal
+ UNION SELECT batch,processor,currency FROM statements
+ UNION SELECT batch,processor,currency FROM blocked
 )
-SELECT coalesce(j.batch,s.batch) AS batch,
- coalesce(j.processor,s.processor) AS processor,coalesce(j.currency,s.currency) AS currency,
+SELECT k.batch,k.processor,k.currency,
  coalesce(j.events,0) AS events,coalesce(j.net,0) AS net,s.deposit,
  coalesce(j.net,0)-s.deposit AS variance,coalesce(j.late_days,0) AS late_days,
  CASE WHEN b.batch IS NOT NULL THEN 'quarantine' WHEN s.batch IS NULL THEN 'missing_statement'
  WHEN coalesce(j.net,0)<>s.deposit THEN 'variance'
  ELSE 'balanced' END AS status
-FROM journal j FULL JOIN statements s USING(batch,processor,currency)
-LEFT JOIN blocked b ON b.batch=coalesce(j.batch,s.batch)
- AND b.processor=coalesce(j.processor,s.processor) AND b.currency=coalesce(j.currency,s.currency);
+FROM close_keys k
+LEFT JOIN journal j USING(batch,processor,currency)
+LEFT JOIN statements s USING(batch,processor,currency)
+LEFT JOIN blocked b USING(batch,processor,currency);

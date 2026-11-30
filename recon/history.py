@@ -39,13 +39,16 @@ def prepare_history(con):
 
 def capture_sources(con):
     # Ascribe corrections which move an event to both its former and arriving close.
-    # Also capture earlier same-version conflicts where the affected close differs from the new payload.
+    # The fallback may currently be neither canonical nor quarantined. Scan
+    # earlier observations for staged IDs so a newly discovered conflict
+    # cannot leave a resurrected previous close's approval falsely current.
+    # Affected-key fingerprints below avoid reopening unchanged old keys.
     con.execute(f"""
         CREATE TEMP TABLE manifest_sources AS
         SELECT DISTINCT {KEY},event_id,version FROM stage
         UNION
         SELECT DISTINCT old.batch,old.processor,old.currency,s.event_id,s.version
-        FROM ({MEMBERS}) old JOIN (SELECT DISTINCT event_id,version FROM stage) s USING(event_id)
+        FROM observed old JOIN (SELECT DISTINCT event_id,version FROM stage) s USING(event_id)
     """)
 
 

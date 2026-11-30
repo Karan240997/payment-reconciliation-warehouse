@@ -9,3 +9,17 @@
 ## Approval history extension
 
 [Full seed-173 proof with a separate post-approval correction drill](approval-history-seed-173.json). Run `OPENBLAS_NUM_THREADS=1 python -m recon demo --output out` on a fresh directory and `python -m unittest discover -s tests -v`. The output contains the full fixture's row digest and signed differences plus a three-row timeline for the dedicated approval fixture. One worker exits after the pending history insert, two processes retry the same manifest and a stale reviewer command is tested against the superseding revision. The original single run's runtime is informational. Production throughput and cloud billing have not been measured.
+
+### Close-footprint regressions
+
+The base revision `086de682` was checked with the new cross-close and orphan
+fixtures: its cross-close assertion failed and there was no orphan close.
+The corrected DuckDB view quarantines the original zero-variance close and
+both disputed targets, and emits an orphan row with null statement and
+variance. The offline report renders the latter as unavailable. A third
+regression confirms equal batch labels under distinct processors remain
+distinct close keys. Reproduce these with
+`python -m unittest discover -s tests -v`. The fresh full-size drill retained
+100,000 canonical events and canonical SHA-256
+`dea95432da457689161d07d8eb7475637ccd6d1449f6452860191b1d22f8f938`,
+with the same five signed differences and two committed manifests.
