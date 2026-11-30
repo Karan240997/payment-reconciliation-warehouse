@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import duckdb
+from .history import approve, capture_sources, prepare_history, read_timeline, record_revisions
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text()
 FIELDS = "event_id,version,processor,currency,batch,effective_day,ingested_day,kind,cents"
@@ -49,6 +50,13 @@ def apply(database, parquet, run_id, fault=None):
                 dst.write(chunk)
         hexdigest = digest.hexdigest()
         with serialized(database) as con:
+            con.execute("BEGIN")
+            try:
+                prepare_history(con)
+                con.execute("COMMIT")
+            except Exception:
+                con.execute("ROLLBACK")
+                raise
             old = con.execute("SELECT content_sha FROM completed_runs WHERE run_id=?", [run_id]).fetchone()
             if old is not None:
                 if old[0] != hexdigest:
@@ -59,12 +67,16 @@ def apply(database, parquet, run_id, fault=None):
                 con.execute(f"CREATE TEMP TABLE stage AS SELECT {FIELDS} FROM read_parquet(?)", [str(snap)])
                 if fault == "after-stage":
                     os._exit(74)
+                capture_sources(con)
                 con.execute(f"""INSERT INTO observed ({FIELDS})
                     SELECT {ECONOMIC.split(',effective_day')[0]},effective_day,
                            min(ingested_day),kind,cents FROM stage GROUP BY {ECONOMIC}
                     ON CONFLICT ({ECONOMIC}) DO UPDATE SET
                     ingested_day=least(observed.ingested_day, excluded.ingested_day)""")
                 if fault == "after-merge":
+                    os._exit(74)
+                record_revisions(con, run_id, hexdigest)
+                if fault == "after-history":
                     os._exit(74)
                 con.execute("INSERT INTO completed_runs(run_id,content_sha) VALUES (?,?)", [run_id, hexdigest])
                 con.execute("COMMIT")
@@ -83,3 +95,30 @@ def snapshot(database):
     canonical = [tuple(cell.isoformat() if hasattr(cell, "isoformat") else cell for cell in row) for row in canonical]
     digest = hashlib.sha256(json.dumps(canonical, separators=(",", ":")).encode()).hexdigest()
     return canonical, failed, closes, runs, digest
+
+
+def sign_off(database, batch, processor, currency, expected_revision, reviewer, reason):
+    """Approve exactly the published, balanced revision under the same writer lock as apply."""
+    with serialized(database) as con:
+        con.execute("BEGIN")
+        try:
+            prepare_history(con)
+            changed = approve(con, [batch, processor, currency], expected_revision, reviewer, reason)
+            con.execute("COMMIT")
+            return changed
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+
+
+def timeline(database, batch, processor, currency):
+    with serialized(database) as con:
+        con.execute("BEGIN")
+        try:
+            prepare_history(con)
+            result = read_timeline(con, [batch, processor, currency])
+            con.execute("COMMIT")
+            return result
+        except Exception:
+            con.execute("ROLLBACK")
+            raise

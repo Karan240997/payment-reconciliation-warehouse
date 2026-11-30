@@ -1,7 +1,7 @@
 # Payment Reconciliation Warehouse
 
 Can a finance analyst reproduce a processor close when input arrives twice,
-a refund changes two days late, and a backfill crashes before its receipt is written?
+a refund changes two days late, and a backfill crashes after Finance signs off but before its receipt is written?
 
 ## Two-minute walkthrough
 
@@ -16,13 +16,25 @@ Open `out/index.html` in a browser. Replay the two-day-late corrections and
 inspect the displayed source event versions. Filter to **Signed variances**, expand a
 batch, and compare the processor deposit to the corrected journal. Filter to
 **Quarantined source**: one contradictory event version blocks its batch even
-though that version did not overwrite valid history. The full machine-readable
+though that version did not overwrite valid history. The approval timeline below it follows a separate signed close through a two-day-late fee correction. The full machine-readable
 evidence is in `out/report.json`. To run again, choose a new directory with
 `--output`; the demo won't overwrite a prior run.
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -v
 ```
+
+## Reproduce a sign-off
+
+The dashboard's approval drill uses two synthetic ledger entries. Finance approves revision 1 at zero variance. A later fee correction raises the fee from 500 to 775 USD minor units and reopens revision 2 with a −275 variance. One hard process exit after history insertion and two overlapping retries leave one reopen and retain the original approval.
+
+Read the resulting timeline after the demo. The CLI returns the source versions, manifest SHA-256, reviewer, reason, revision and prior revision.
+
+```sh
+.venv/bin/python -m recon history out/approval-drill/close.duckdb orbit-USD-signoff orbit USD
+```
+
+To sign off on an eligible revision in your own synthetic fixture, run `python -m recon sign-off DB BATCH PROCESSOR CURRENCY REVISION REVIEWER REASON`. The writer verifies the exact current revision and balanced status before it records the review. Identical duplicate approvals are harmless. Earlier approvals and reviews of outstanding exceptions are rejected. The reviewer is an input label for a local demonstration; production authentication and access control are outside this release.
 
 ## What the release actually proves
 

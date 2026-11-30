@@ -12,7 +12,8 @@ import time
 
 import duckdb
 from .fixture import fixture, payload
-from .store import FIELDS, apply, init, snapshot
+from .history_drill import history_html, run_history_drill
+from .store import FIELDS, apply, init, sign_off, snapshot, timeline
 
 
 def parquet(path, rows):
@@ -78,7 +79,7 @@ summary{cursor:pointer;display:list-item}summary b{color:#a7dadf}summary span{co
 fieldset{border:1px solid #799cad}fieldset label{margin:.4rem 0}table{text-align:left;border-spacing:.35rem}caption{text-align:left;color:#bdd1dc}td,th{overflow-wrap:anywhere}select{background:#172e49;color:white;border:1px solid #799cad;padding:.4rem;border-radius:.3rem}code{overflow-wrap:anywhere}
 </style><main><small>Payments engineering lab · Synthetic data · Local DuckDB</small><h1>Settlement close replay</h1>
 <p>The independent journal oracle and warehouse reconcile in integer minor units. Select an exception and expand it to inspect the journal, statement and late arrival.</p>
-""" + drill + """<h2>Collected processor closes</h2><label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
+""" + drill + history_html(report["approved_close_drill"]) + """<h2>Collected processor closes</h2><label>Filter closes <select id="filter"><option value="all">All closes</option><option value="variance">Signed variances</option>
 <option value="quarantine">Quarantined source</option><option value="balanced">Balanced closes</option></select></label>
 <p id="shown" aria-live="polite"></p>""" + "".join(rows) + """</main>
 <script>const f=document.querySelector("#filter"),rows=[...document.querySelectorAll("details[data-status]")];
@@ -146,9 +147,11 @@ def run_demo(output, count, seed):
     corrections = [{"event": event.event_id, "kind":event.kind, "first":event.cents,
                     "latest":latest[event.event_id].cents, "arrival":latest[event.event_id].ingested_day}
                    for event in originals if event.batch == reopen[0] and latest[event.event_id].version == 2]
+    approval_drill = run_history_drill(output, parquet, worker)
     report = {
         "seed": seed, "engine": duckdb.__version__, "python": platform.python_version(),
         "platform": platform.platform(), "runtime_seconds": round(time.perf_counter() - began, 3),
+        "approved_close_drill": approval_drill,
         "canonical_events": len(events), "extra_deliveries": len(late), "signed_variances": actual,
         "quarantined": quarantined, "canonical_sha256": digest, "completed_manifests": runs,
         "late_reconciliation_example": {"batch": reopen[0], "prior_variance": initial_closes[reopen[0]],
@@ -174,12 +177,31 @@ def main():
     run.add_argument("db")
     run.add_argument("parquet")
     run.add_argument("run_id")
-    run.add_argument("--fault", choices=("after-stage", "after-merge"))
+    run.add_argument("--fault", choices=("after-stage", "after-merge", "after-history"))
+    history = sub.add_parser("history", help="Print a settlement close and its approval history")
+    approve = sub.add_parser("sign-off", help="Sign off a balanced close at a specific revision")
+    for command in (history, approve):
+        command.add_argument("db")
+        command.add_argument("batch")
+        command.add_argument("processor")
+        command.add_argument("currency")
+    approve.add_argument("revision", type=int)
+    approve.add_argument("reviewer")
+    approve.add_argument("reason")
     args = parser.parse_args()
     if args.cmd == "demo":
         run_demo(args.output, args.count, args.seed)
-    else:
+    elif args.cmd == "apply":
         apply(args.db, args.parquet, args.run_id, args.fault)
+    elif args.cmd == "history":
+        print(json.dumps(timeline(args.db, args.batch, args.processor, args.currency), indent=2))
+    else:
+        try:
+            recorded = sign_off(args.db, args.batch, args.processor, args.currency,
+                                args.revision, args.reviewer, args.reason)
+        except ValueError as error:
+            parser.exit(1, f"Sign-off rejected: {error}\n")
+        print(json.dumps({"recorded": recorded, "revision": args.revision}))
 
 
 if __name__ == "__main__":
