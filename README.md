@@ -25,6 +25,8 @@ Open `out/index.html`. Replay the two-day-late correction and inspect the source
 
 ## Incident drill: a smaller refresh double-counts the same capture
 
+[Read the engineering write-up: When a smaller refresh counts money twice](docs/engineering-notes/2026-11-30-when-a-smaller-refresh-counts-money-twice.md).
+
 Run `python -m recon.partition_drill` after installing the requirements.
 The lab passes synthetic Parquet through the real DuckDB ingestion and close
 views, then checks a reference date-partition replacement against the full
