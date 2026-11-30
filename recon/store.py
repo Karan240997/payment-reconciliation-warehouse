@@ -1,0 +1,85 @@
+"""Single-writer DuckDB ingestion and idempotent replay over an immutable manifest."""
+from contextlib import contextmanager
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import duckdb
+
+SCHEMA = Path(__file__).with_name("schema.sql").read_text()
+FIELDS = "event_id,version,processor,currency,batch,effective_day,ingested_day,kind,cents"
+ECONOMIC = FIELDS.replace("ingested_day,", "")
+
+
+@contextmanager
+def serialized(database):
+    database = Path(database)
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with database.with_suffix(".writer.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        con = duckdb.connect(str(database))
+        try:
+            yield con
+        finally:
+            con.close()
+
+
+def init(database, statements):
+    with serialized(database) as con:
+        con.execute(SCHEMA)
+        con.executemany("INSERT INTO statements VALUES (?,?,?,?) ON CONFLICT DO NOTHING", statements)
+        actual = set(con.execute("SELECT * FROM statements").fetchall())
+        if actual != set(statements):
+            raise ValueError("processor statement contract differs from existing database")
+
+
+def apply(database, parquet, run_id, fault=None):
+    """Hash actual staged bytes before use. Publication/receipt share one transaction."""
+    from tempfile import TemporaryDirectory
+    parquet = Path(parquet)
+    # Copy to a process-owned temporary snapshot. Never hash one path then read a
+    # mutable original, and never pass user-controlled paths through SQL strings.
+    with TemporaryDirectory(dir=Path(database).parent) as scratch:
+        snap = Path(scratch) / "source.parquet"
+        digest = hashlib.sha256()
+        with parquet.open("rb") as src, snap.open("xb") as dst:
+            for chunk in iter(lambda: src.read(1024 * 1024), b""):
+                digest.update(chunk)
+                dst.write(chunk)
+        hexdigest = digest.hexdigest()
+        with serialized(database) as con:
+            old = con.execute("SELECT content_sha FROM completed_runs WHERE run_id=?", [run_id]).fetchone()
+            if old is not None:
+                if old[0] != hexdigest:
+                    raise ValueError("run id reused with a different manifest")
+                return False
+            con.execute("BEGIN")
+            try:
+                con.execute(f"CREATE TEMP TABLE stage AS SELECT {FIELDS} FROM read_parquet(?)", [str(snap)])
+                if fault == "after-stage":
+                    os._exit(74)
+                con.execute(f"""INSERT INTO observed ({FIELDS})
+                    SELECT {ECONOMIC.split(',effective_day')[0]},effective_day,
+                           min(ingested_day),kind,cents FROM stage GROUP BY {ECONOMIC}
+                    ON CONFLICT ({ECONOMIC}) DO UPDATE SET
+                    ingested_day=least(observed.ingested_day, excluded.ingested_day)""")
+                if fault == "after-merge":
+                    os._exit(74)
+                con.execute("INSERT INTO completed_runs(run_id,content_sha) VALUES (?,?)", [run_id, hexdigest])
+                con.execute("COMMIT")
+            except Exception:
+                con.execute("ROLLBACK")
+                raise
+            return True
+
+
+def snapshot(database):
+    with serialized(database) as con:
+        canonical = con.execute(f"SELECT {FIELDS} FROM canonical ORDER BY event_id").fetchall()
+        failed = con.execute("SELECT event_id, version, variants FROM quarantined ORDER BY ALL").fetchall()
+        closes = con.execute("SELECT * FROM closes ORDER BY batch").fetchall()
+        runs = con.execute("SELECT count(*) FROM completed_runs").fetchone()[0]
+    canonical = [tuple(cell.isoformat() if hasattr(cell, "isoformat") else cell for cell in row) for row in canonical]
+    digest = hashlib.sha256(json.dumps(canonical, separators=(",", ":")).encode()).hexdigest()
+    return canonical, failed, closes, runs, digest
