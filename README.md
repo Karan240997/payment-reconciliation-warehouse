@@ -51,6 +51,19 @@ an unpruned rebuild, then separately validate an atomic publication mechanism
 on the target warehouse. The simulated replacement is in memory; there is no
 BigQuery execution, DML, scan-cost measurement, or reduction claim.
 
+## BigQuery compatibility and correction drift
+
+```sh
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m recon.bigquery_parity --output parity-out
+```
+
+The harness runs the original DuckDB warehouse and a local execution of the four GoogleSQL queries translated with SQLGlot. For seed 173 the implementations agreed on all 100,000 canonical event rows, 120 settlement closes and one contested version. The independent generator also matched the winning rows and five signed statement differences.
+
+A four-stage fixture puts a capture in the wrong month, moves it, supplies a conflicting correction, then changes two EUR entries while their combined net stays at 325 minor units. Twenty-four full-table comparisons check both execution paths against the hand-calculated rows. Three negative controls prove that duplicate financial rows, an omitted orphan investigation and stale amounts can be detected even when a ledger total looks correct.
+
+The command also writes a self-contained `native-parity.sql` for an optional BigQuery run against temporary tables. The local command and CI run without Google Cloud credentials. Native BigQuery execution, query plans, bytes processed and billed bytes remain unmeasured. [GoogleSQL source and validation boundary](sql/bigquery/README.md) · [Measured report](evidence/bigquery-parity-local.json)
+
 ## Data contract and failure boundaries
 
 ```text
@@ -88,4 +101,4 @@ To sign off on an eligible revision in your own synthetic fixture, run `python -
 
 ## What would change in production
 
-DuckDB 1.4.4 and local Parquet are exercised. There is no BigQuery, Spark, Airflow, distributed lock, cloud scan-saving result, or production throughput claim. Before a cloud migration, add a fenced writer lease, authenticated tamper-resistant approvals, affected-key recomputation, and a parity run on the same full-row oracle. Only then compare bounded, uncached bytes processed and actual lag. No payment data, credentials, or cloud spend were used.
+DuckDB 1.4.4 and local Parquet are exercised. The GoogleSQL compatibility harness executes locally. Native BigQuery execution, Spark, Airflow, a distributed writer lock and cloud performance measurements remain future work. Before a cloud migration, add a fenced writer lease, authenticated tamper-resistant approvals, affected-key recomputation, and a parity run on the same full-row oracle. Only then compare bounded, uncached bytes processed and actual lag. No payment data, credentials, or cloud spend were used.

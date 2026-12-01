@@ -1,0 +1,63 @@
+{
+  "execution": "local_duckdb_native_and_sqlglot_translated_googlesql",
+  "native_bigquery_executed": false,
+  "bigquery_bytes_processed": null,
+  "bigquery_bytes_billed": null,
+  "duckdb": "1.4.4",
+  "sqlglot": "28.0.0",
+  "correction_proof": {
+    "stages": {
+      "original": {
+        "canonical": 5,
+        "contested": 0,
+        "closes": 4
+      },
+      "cross_date_move_and_redelivery": {
+        "canonical": 5,
+        "contested": 0,
+        "closes": 4
+      },
+      "conflict_and_orphan": {
+        "canonical": 5,
+        "contested": 2,
+        "closes": 5
+      },
+      "offsetting_corrections": {
+        "canonical": 5,
+        "contested": 2,
+        "closes": 5
+      }
+    },
+    "stage_table_comparisons": 24,
+    "negative_controls_detected": [
+      "unchanged-net stale economic rows",
+      "missing zero-event quarantine",
+      "duplicated financial row"
+    ],
+    "offset_pair": {
+      "currency": "EUR",
+      "net_before_minor": 325,
+      "net_after_minor": 325,
+      "changed_canonical_events": [
+        "euro-capture",
+        "euro-fee"
+      ]
+    }
+  },
+  "full_size": {
+    "seed": 173,
+    "input_deliveries": 103002,
+    "canonical_rows": 100000,
+    "close_groups": 120,
+    "contested_versions": 1,
+    "signed_variances": {
+      "mesa-EUR-00": 71,
+      "mesa-USD-10": 24,
+      "mesa-USD-18": -93,
+      "mesa-USD-27": 121,
+      "orbit-EUR-04": -13
+    },
+    "canonical_sha256": "dea95432da457689161d07d8eb7475637ccd6d1449f6452860191b1d22f8f938"
+  },
+  "native_script_sha256": "073c1070516559d729a5fe08a371acaea9dcf13495dc04e206978af66513f1f9"
+}

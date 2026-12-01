@@ -23,3 +23,7 @@ distinct close keys. Reproduce these with
 100,000 canonical events and canonical SHA-256
 `dea95432da457689161d07d8eb7475637ccd6d1449f6452860191b1d22f8f938`,
 with the same five signed differences and two committed manifests.
+
+## GoogleSQL parity rehearsal
+
+[Machine-readable result on seed 173](bigquery-parity-local.json). Reproduce with `python -m recon.bigquery_parity --output parity-out` after installing `requirements.txt`. The three output relations compare row multiplicity, dates and nullable signed financial amounts. The local report records the SQLGlot and DuckDB versions and the SHA-256 of the separately generated native script. Native BigQuery cost fields remain null.

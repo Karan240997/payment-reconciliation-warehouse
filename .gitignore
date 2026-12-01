@@ -4,3 +4,4 @@ out/
 *.duckdb*
 *.lock
 ci-run/
+parity-out/
