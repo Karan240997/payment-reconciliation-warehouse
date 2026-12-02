@@ -178,7 +178,7 @@ def insert_sql(table, schema, rows):
     return f"INSERT INTO {table} VALUES\n" + ",\n".join(f"({row})" for row in values) + ";"
 
 
-def native_script(sources):
+def native_script(sources, *, stale_eur_control=False):
     """Generate only SQL text; the process never authenticates or submits jobs."""
     stages, statements, truth = correction_fixture()
     script = [
@@ -195,6 +195,18 @@ def native_script(sources):
         script.extend(
             f"CREATE OR REPLACE TEMP TABLE {table} AS\n{query};" for table, query in sources.items()
         )
+        if stale_eur_control and name == OFFSET:
+            # Inject stale winners after deriving the stage. Leave all expectations
+            # untouched so the normal full-row assertion must catch the change.
+            script.extend([
+                "-- Negative control: restore the old EUR winners before checking the oracle.",
+                "DELETE FROM canonical WHERE event_id IN ('euro-capture', 'euro-fee');",
+                "INSERT INTO canonical SELECT * FROM observed WHERE version=1 "
+                "AND event_id IN ('euro-capture', 'euro-fee');",
+                "ASSERT (SELECT SUM(CASE WHEN kind='capture' THEN cents ELSE -cents END) "
+                "FROM canonical WHERE event_id IN ('euro-capture','euro-fee')) = 325 "
+                "AS 'negative control must retain the 325-minor-unit net';",
+            ])
         for table in RESULTS:
             schema = SCHEMAS[table]
             fields = ", ".join(f.split()[0] for f in schema.split(","))
@@ -241,6 +253,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "parity-report.json").write_text(json.dumps(report, indent=2) + "\n")
     (args.output / "native-parity.sql").write_text(script)
+    (args.output / "native-stale-eur-control.sql").write_text(native_script(sources, stale_eur_control=True))
     print(json.dumps(report, indent=2))
 
 
