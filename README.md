@@ -102,3 +102,17 @@ To sign off on an eligible revision in your own synthetic fixture, run `python -
 ## What would change in production
 
 DuckDB 1.4.4 and local Parquet are exercised. The GoogleSQL compatibility harness executes locally. Native BigQuery execution, Spark, Airflow, a distributed writer lock and cloud performance measurements remain future work. Before a cloud migration, add a fenced writer lease, authenticated tamper-resistant approvals, affected-key recomputation, and a parity run on the same full-row oracle. Only then compare bounded, uncached bytes processed and actual lag. No payment data, credentials, or cloud spend were used.
+
+### Stale EUR negative control
+
+`python -m recon.bigquery_parity --output parity-out` also exports
+`native-stale-eur-control.sql`. This companion GoogleSQL script restores the
+original EUR capture and fee after the final correction. Their signed net still
+equals 325 minor units. The next canonical-row assertion must fail with
+`offsetting_corrections canonical: unexpected row or multiplicity`.
+A successful run of the control would invalidate the comparison.
+
+Run `python -m unittest discover -s tests -p test_native_script_replay.py -v`
+to replay both exported scripts locally. The test adapts the procedural ASSERTs
+to boolean queries and translates SQL into DuckDB. Native BigQuery parsing,
+job statistics and billing remain separate acceptance checks.
