@@ -27,12 +27,27 @@ def serialized(database):
 
 
 def init(database, statements):
+    """Create one complete statement contract, or verify an existing contract exactly."""
+    requested = {tuple(row) for row in statements}
+    if len({row[:3] for row in requested}) != len(requested):
+        raise ValueError("conflicting deposits for a processor statement key")
     with serialized(database) as con:
-        con.execute(SCHEMA)
-        con.executemany("INSERT INTO statements VALUES (?,?,?,?) ON CONFLICT DO NOTHING", statements)
-        actual = set(con.execute("SELECT * FROM statements").fetchall())
-        if actual != set(statements):
-            raise ValueError("processor statement contract differs from existing database")
+        con.execute("BEGIN")
+        try:
+            initialized = con.execute(
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema='main' AND table_name='statements'"
+            ).fetchone()[0]
+            con.execute(SCHEMA)
+            if not initialized and requested:
+                con.executemany("INSERT INTO statements VALUES (?,?,?,?)", list(requested))
+            existing = set(con.execute("SELECT * FROM statements").fetchall())
+            if existing != requested:
+                raise ValueError("processor statement contract differs from existing database")
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
 
 
 def apply(database, parquet, run_id, fault=None):
