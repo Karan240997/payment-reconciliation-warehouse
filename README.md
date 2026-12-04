@@ -102,3 +102,19 @@ To sign off on an eligible revision in your own synthetic fixture, run `python -
 ## What would change in production
 
 DuckDB 1.4.4 and local Parquet are exercised. The GoogleSQL compatibility harness executes locally. Native BigQuery execution, Spark, Airflow, a distributed writer lock and cloud performance measurements remain future work. Before a cloud migration, add a fenced writer lease, authenticated tamper-resistant approvals, affected-key recomputation, and a parity run on the same full-row oracle. Only then compare bounded, uncached bytes processed and actual lag. No payment data, credentials, or cloud spend were used.
+
+## Incident drill: a fractional amount that appears to balance
+
+Two synthetic Parquet captures contain 100 and 325.40 EUR minor units. The processor deposit is 425.
+Before validation, integer insertion rounded the second amount to 325 and Finance could approve a
+zero variance. Staging now rejects the entire manifest before computing source versions or recording
+a receipt. The producer can redeliver the same run ID with an exact correction. A whole-valued
+decimal such as 325.00 is accepted. The warehouse keeps the original file digest in its receipt.
+
+Run `python -m unittest discover -s tests -p test_exact_minor_units.py -v`. The drill also checks
+that version 1.6 cannot overwrite a signed version 1 and that a fraction as small as
+0.000000000000000001 remains visible in a decimal source. The comparison uses the value and type
+actually present in the file. Precision already lost upstream cannot be recovered. Text amounts or
+versions must use whole decimal notation (optional sign and zero fractional part).
+Previously committed receipts remain idempotent. This change validates new ingestions and does
+not retroactively reclassify or modify historical approvals.

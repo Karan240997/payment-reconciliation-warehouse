@@ -64,7 +64,22 @@ def apply(database, parquet, run_id, fault=None):
                 return False
             con.execute("BEGIN")
             try:
-                con.execute(f"CREATE TEMP TABLE stage AS SELECT {FIELDS} FROM read_parquet(?)", [str(snap)])
+                # DuckDB rounds DECIMAL and floating values when casting to integers.
+                # Check the original Parquet value before grouping or recording lineage.
+                con.execute("""
+                    CREATE TEMP MACRO exact_integer(value, converted, field_name) AS
+                    CASE WHEN converted IS NOT NULL AND
+                        CASE WHEN typeof(value) = 'VARCHAR'
+                             THEN regexp_full_match(trim(value::VARCHAR), '[+-]?[0-9]+([.]0+)?')
+                             ELSE typeof(value) <> 'BOOLEAN' AND cast_to_type(converted, value) = value
+                        END
+                        THEN converted ELSE error(field_name || ' must be an exact integer in range') END
+                """)
+                con.execute("""CREATE TEMP TABLE stage AS
+                    SELECT event_id, exact_integer(version, TRY_CAST(version AS INTEGER), 'version') AS version,
+                           processor,currency,batch,effective_day,ingested_day,kind,
+                           exact_integer(cents, TRY_CAST(cents AS BIGINT), 'cents') AS cents
+                    FROM read_parquet(?)""", [str(snap)])
                 if fault == "after-stage":
                     os._exit(74)
                 capture_sources(con)
