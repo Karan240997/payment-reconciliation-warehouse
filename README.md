@@ -132,3 +132,16 @@ Run `python -m unittest discover -s tests -p test_native_script_replay.py -v`
 to replay both exported scripts locally. The test adapts the procedural ASSERTs
 to boolean queries and translates SQL into DuckDB. Native BigQuery parsing,
 job statistics and billing remain separate acceptance checks.
+
+### Inspect an existing approval's triggering manifest
+
+After running the demo, inspect the retained input behind the original, now-reopened sign-off:
+
+```sh
+python -m recon.approval_audit out/approval-drill/close.duckdb \
+  --manifest january-close out/approval-drill/original.parquet
+```
+
+The inventory opens the database read-only, groups results by status, and reports each signed revision independently. It compares the triggering run's receipt to the history digest, hashes a private snapshot of the supplied file, then checks every original version and amount against the ingestion integer rules. A matching source reports its row count and separate invalid-version and invalid-amount counts. A single run can touch multiple closes; these counts cover its entire file. Supplying no files inventories approvals that need source evidence. A database without history is explicitly reported and stays unmigrated.
+
+An exact result covers only the triggering file. Earlier inputs may also contribute to the signed revision. The inventory cannot certify the full historical close, recover original processor statement bytes or establish who approved it beyond the persisted audit trail. It never signs, reopens or reprocesses a close.
