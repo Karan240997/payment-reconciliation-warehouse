@@ -118,3 +118,17 @@ actually present in the file. Precision already lost upstream cannot be recovere
 versions must use whole decimal notation (optional sign and zero fractional part).
 Previously committed receipts remain idempotent. This change validates new ingestions and does
 not retroactively reclassify or modify historical approvals.
+
+### Stale EUR negative control
+
+`python -m recon.bigquery_parity --output parity-out` also exports
+`native-stale-eur-control.sql`. This companion GoogleSQL script restores the
+original EUR capture and fee after the final correction. Their signed net still
+equals 325 minor units. The next canonical-row assertion must fail with
+`offsetting_corrections canonical: unexpected row or multiplicity`.
+A successful run of the control would invalidate the comparison.
+
+Run `python -m unittest discover -s tests -p test_native_script_replay.py -v`
+to replay both exported scripts locally. The test adapts the procedural ASSERTs
+to boolean queries and translates SQL into DuckDB. Native BigQuery parsing,
+job statistics and billing remain separate acceptance checks.
