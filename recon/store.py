@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import duckdb
+from .manifest import manifest_snapshot, register_exact_integer
 from .history import approve, capture_sources, prepare_history, read_timeline, record_revisions
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text()
@@ -52,18 +53,7 @@ def init(database, statements):
 
 def apply(database, parquet, run_id, fault=None):
     """Hash actual staged bytes before use. Publication/receipt share one transaction."""
-    from tempfile import TemporaryDirectory
-    parquet = Path(parquet)
-    # Copy to a process-owned temporary snapshot. Never hash one path then read a
-    # mutable original, and never pass user-controlled paths through SQL strings.
-    with TemporaryDirectory(dir=Path(database).parent) as scratch:
-        snap = Path(scratch) / "source.parquet"
-        digest = hashlib.sha256()
-        with parquet.open("rb") as src, snap.open("xb") as dst:
-            for chunk in iter(lambda: src.read(1024 * 1024), b""):
-                digest.update(chunk)
-                dst.write(chunk)
-        hexdigest = digest.hexdigest()
+    with manifest_snapshot(parquet, Path(database).parent) as (snap, hexdigest):
         with serialized(database) as con:
             con.execute("BEGIN")
             try:
@@ -81,15 +71,7 @@ def apply(database, parquet, run_id, fault=None):
             try:
                 # DuckDB rounds DECIMAL and floating values when casting to integers.
                 # Check the original Parquet value before grouping or recording lineage.
-                con.execute("""
-                    CREATE TEMP MACRO exact_integer(value, converted, field_name) AS
-                    CASE WHEN converted IS NOT NULL AND
-                        CASE WHEN typeof(value) = 'VARCHAR'
-                             THEN regexp_full_match(trim(value::VARCHAR), '[+-]?[0-9]+([.]0+)?')
-                             ELSE typeof(value) <> 'BOOLEAN' AND cast_to_type(converted, value) = value
-                        END
-                        THEN converted ELSE error(field_name || ' must be an exact integer in range') END
-                """)
+                register_exact_integer(con)
                 con.execute("""CREATE TEMP TABLE stage AS
                     SELECT event_id, exact_integer(version, TRY_CAST(version AS INTEGER), 'version') AS version,
                            processor,currency,batch,effective_day,ingested_day,kind,
