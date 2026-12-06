@@ -145,3 +145,19 @@ python -m recon.approval_audit out/approval-drill/close.duckdb \
 The inventory opens the database read-only, groups results by status, and reports each signed revision independently. It compares the triggering run's receipt to the history digest, hashes a private snapshot of the supplied file, then checks every original version and amount against the ingestion integer rules. A matching source reports its row count and separate invalid-version and invalid-amount counts. A single run can touch multiple closes; these counts cover its entire file. Supplying no files inventories approvals that need source evidence. A database without history is explicitly reported and stays unmigrated.
 
 An exact result covers only the triggering file. Earlier inputs may also contribute to the signed revision. The inventory cannot certify the full historical close, recover original processor statement bytes or establish who approved it beyond the persisted audit trail. It never signs, reopens or reprocesses a close.
+
+### Replay a signed close from original deliveries
+
+For the default seed, sign one balanced revision in a copy of the generated warehouse. Supply the two original delivery files to reconstruct the close.
+
+```sh
+python -m recon demo --output out
+cp out/primary.duckdb out/signed.duckdb
+python -m recon sign-off out/signed.duckdb mesa-EUR-01 mesa EUR 2 demo "Journal matched"
+python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
+  --manifest base out/base.parquet --manifest late out/late.parquet
+```
+
+The command opens the signed warehouse read-only and rebuilds an independent temporary database. It checks every retained delivery through the triggering receipt, including deliveries that affected other closes. The JSON lists all verified file digests and the runs that changed the selected close. Verification requires the same signed revision, trigger, financial state fingerprint, status and variance. Withholding the base file or supplying late.parquet under both names gives an unsuccessful exit and identifies the failing run.
+
+The proof trusts the stored statement contract, receipt ledger and the chronology of its serialized writer. Identical or missing receipt times make order ambiguous. Original statement documents and reconstruction of a deleted receipt ledger require separate evidence. See the [experiment protocol](docs/CUMULATIVE-REPLAY.md).
