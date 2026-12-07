@@ -7,9 +7,11 @@ CREATE TABLE IF NOT EXISTS observed (
  CHECK (ingested_day >= effective_day),
  UNIQUE(event_id,version,processor,currency,batch,effective_day,kind,cents)
 );
+CREATE SEQUENCE IF NOT EXISTS receipt_order_seq;
 CREATE TABLE IF NOT EXISTS completed_runs (
  run_id VARCHAR PRIMARY KEY, content_sha VARCHAR NOT NULL,
- completed_at TIMESTAMPTZ DEFAULT current_timestamp
+ completed_at TIMESTAMPTZ DEFAULT current_timestamp,
+ receipt_order BIGINT DEFAULT nextval('receipt_order_seq')
 );
 CREATE OR REPLACE VIEW quarantined AS
 SELECT event_id,version,count(*) AS variants FROM observed GROUP BY event_id,version

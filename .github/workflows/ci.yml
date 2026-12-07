@@ -24,12 +24,14 @@ jobs:
           python -m recon sign-off ci-run/signed.duckdb mesa-EUR-01 mesa EUR 2 demo "Journal matched"
           python -m recon.approval_replay ci-run/signed.duckdb mesa-EUR-01 mesa EUR 2 \
             --manifest base ci-run/base.parquet --manifest late ci-run/late.parquet > ci-run/cumulative-replay.json
+      - run: python -m recon.receipt_order_drill ci-run > ci-run/receipt-order.json
       - run: python -m recon.bigquery_parity --output parity-out
       - run: cmp evidence/bigquery-parity-local.json parity-out/parity-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: local-reconciliation-evidence
           path: |
+            ci-run/receipt-order.json
             ci-run/cumulative-replay.json
             ci-run/approval-audit.json
             ci-run/report.json

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from .manifest import manifest_snapshot
-from .store import apply, init, timeline
+from .store import apply, has_receipt_order, init, timeline
 
 
 def replay(database, key, revision, manifests):
@@ -18,27 +18,38 @@ def replay(database, key, revision, manifests):
             WHERE table_schema='main' AND table_name='close_history'""").fetchone()[0]
         if not has_history:
             return {**report, "status": "history_unavailable"}
-        approval = source.execute("""SELECT h.run_id,h.manifest_sha,h.state_sha,h.status,h.variance,
-                   r.content_sha,epoch_us(r.completed_at) FROM close_history h LEFT JOIN completed_runs r USING(run_id)
+        order_col = "receipt_order" if has_receipt_order(source) else "NULL::BIGINT"
+        approval = source.execute(f"""SELECT h.run_id,h.manifest_sha,h.state_sha,h.status,h.variance,
+                   r.content_sha,epoch_us(r.completed_at),{order_col}
+            FROM close_history h LEFT JOIN completed_runs r USING(run_id)
             WHERE (h.batch,h.processor,h.currency)=(?,?,?) AND h.revision=? AND h.action='sign_off'""",
             [*key, revision]).fetchone()
         if approval is None:
             return {**report, "status": "approval_unavailable"}
-        trigger, digest, state, status, variance, receipt_digest, cutoff = approval
+        trigger, digest, state, status, variance, receipt_digest, cutoff, trigger_order = approval
         report.update(trigger_run=trigger, signed_state_sha=state)
-        if digest != receipt_digest or cutoff is None:
+        if digest != receipt_digest or (trigger_order is None and cutoff is None):
             return {**report, "status": "trigger_receipt_unverified"}
-        receipts = source.execute("""SELECT run_id,content_sha,epoch_us(completed_at) FROM completed_runs
-            WHERE epoch_us(completed_at) <= ? OR completed_at IS NULL ORDER BY completed_at,run_id""", [cutoff]).fetchall()
-        times = [row[2] for row in receipts]
-        if None in times or len(times) != len(set(times)):
+        # Every legacy row precedes the first sequenced write. Only legacy rows
+        # within the required prefix depend on the old writer's timestamps.
+        receipts = source.execute(f"""WITH receipts AS (
+                SELECT run_id, content_sha, epoch_us(completed_at) AS stamp, {order_col} AS seq
+                FROM completed_runs)
+            SELECT run_id,content_sha,stamp,seq FROM receipts
+            WHERE (seq IS NULL AND (?::BIGINT IS NOT NULL OR stamp <= ? OR stamp IS NULL))
+                OR seq <= ?
+            ORDER BY seq NULLS FIRST, stamp, run_id""", [trigger_order, cutoff, trigger_order]).fetchall()
+        legacy_times = [stamp for _, _, stamp, seq in receipts if seq is None]
+        orders = [seq for _, _, _, seq in receipts if seq is not None]
+        if (None in legacy_times or len(legacy_times) != len(set(legacy_times))
+                or len(orders) != len(set(orders))):
             return {**report, "status": "ambiguous_receipt_order"}
         statements = source.execute("SELECT * FROM statements").fetchall()
 
     with TemporaryDirectory() as folder:
         rebuilt = Path(folder) / "replay.duckdb"
         init(rebuilt, statements)
-        for run, expected_sha, _ in receipts:
+        for run, expected_sha, _, order in receipts:
             if run not in manifests:
                 return {**report, "status": "source_not_supplied", "run": run}
             try:
@@ -50,7 +61,7 @@ def replay(database, key, revision, manifests):
                 return {**report, "status": "file_error", "run": run, "detail": str(error)}
             except duckdb.Error as error:
                 return {**report, "status": "replay_error", "run": run, "detail": str(error)}
-            report["verified_runs"].append({"run": run, "sha256": expected_sha})
+            report["verified_runs"].append({"run": run, "sha256": expected_sha, "receipt_order": order})
         history = timeline(rebuilt, *key)
         report["revision_runs"] = [row["run_id"] for row in history]
         last = history[-1] if history else {}
