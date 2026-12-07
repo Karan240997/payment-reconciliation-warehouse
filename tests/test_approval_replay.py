@@ -49,8 +49,43 @@ class ApprovalReplayTest(unittest.TestCase):
         files["base"] = files["addition"]
         self.assertEqual(replay(self.db, self.key, 2, files)["status"], "digest_mismatch")
 
-    def test_tie_at_cutoff_fails_closed(self):
+    def test_tied_new_receipts_preserve_original_sequence_after_retry(self):
         with duckdb.connect(str(self.db)) as con:
+            con.execute("UPDATE completed_runs SET completed_at=TIMESTAMP '2025-01-01'")
+        self.assertFalse(apply(self.db, self.files["addition"], "addition"))
+        result = replay(self.db, self.key, 2, self.files)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual([(r["run"], r["receipt_order"]) for r in result["verified_runs"]],
+                         [("base", 1), ("other", 2), ("addition", 3)])
+
+    def test_mixed_order_tolerates_backward_clock_and_rejects_legacy_tie(self):
+        with duckdb.connect(str(self.db)) as con:
+            con.execute("UPDATE completed_runs SET receipt_order=NULL WHERE run_id IN ('base','other')")
+            con.execute("UPDATE completed_runs SET completed_at=TIMESTAMP '2000-01-01' WHERE receipt_order IS NOT NULL")
+        result = replay(self.db, self.key, 2, self.files)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual([v["receipt_order"] for v in result["verified_runs"]], [None, None, 3])
+        with duckdb.connect(str(self.db)) as con:
+            con.execute("UPDATE completed_runs SET completed_at=TIMESTAMP '2025-01-01' WHERE receipt_order IS NULL")
+        self.assertEqual(replay(self.db, self.key, 2, self.files)["status"], "ambiguous_receipt_order")
+
+    def test_legacy_upgrade_preserves_old_rows(self):
+        with duckdb.connect(str(self.db)) as con:
+            con.execute("ALTER TABLE completed_runs DROP COLUMN receipt_order")
+            con.execute("DROP SEQUENCE receipt_order_seq")
+        self.assertEqual(replay(self.db, self.key, 2, self.files)["status"], "verified")
+        apply(self.db, self.files["other"], "first-after-upgrade")
+        with duckdb.connect(str(self.db)) as con:
+            sequenced = con.execute("""SELECT run_id,receipt_order FROM completed_runs
+                WHERE receipt_order IS NOT NULL""").fetchall()
+        self.assertEqual(sequenced, [("first-after-upgrade", 1)])
+        result = replay(self.db, self.key, 2, self.files)
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(all(row["receipt_order"] is None for row in result["verified_runs"]))
+
+    def test_legacy_tie_at_cutoff_fails_closed(self):
+        with duckdb.connect(str(self.db)) as con:
+            con.execute("ALTER TABLE completed_runs DROP COLUMN receipt_order")
             con.execute("""UPDATE completed_runs SET completed_at=(SELECT completed_at
                 FROM completed_runs WHERE run_id='addition') WHERE run_id='later'""")
         self.assertEqual(replay(self.db, self.key, 2, self.files)["status"], "ambiguous_receipt_order")

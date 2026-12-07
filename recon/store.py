@@ -27,6 +27,20 @@ def serialized(database):
             con.close()
 
 
+def has_receipt_order(con):
+    return bool(con.execute("""SELECT count(*) FROM information_schema.columns
+        WHERE table_schema='main' AND table_name='completed_runs' AND column_name='receipt_order'"""
+    ).fetchone()[0])
+
+
+def prepare_receipt_order(con):
+    if not has_receipt_order(con):
+        # Adding the default in a separate step preserves NULL on pre-upgrade rows.
+        con.execute("CREATE SEQUENCE IF NOT EXISTS receipt_order_seq")
+        con.execute("ALTER TABLE completed_runs ADD COLUMN receipt_order BIGINT")
+        con.execute("ALTER TABLE completed_runs ALTER receipt_order SET DEFAULT nextval('receipt_order_seq')")
+
+
 def init(database, statements):
     """Create one complete statement contract, or verify an existing contract exactly."""
     requested = {tuple(row) for row in statements}
@@ -40,6 +54,7 @@ def init(database, statements):
                 "WHERE table_schema='main' AND table_name='statements'"
             ).fetchone()[0]
             con.execute(SCHEMA)
+            prepare_receipt_order(con)
             if not initialized and requested:
                 con.executemany("INSERT INTO statements VALUES (?,?,?,?)", list(requested))
             existing = set(con.execute("SELECT * FROM statements").fetchall())
@@ -57,6 +72,7 @@ def apply(database, parquet, run_id, fault=None):
         with serialized(database) as con:
             con.execute("BEGIN")
             try:
+                prepare_receipt_order(con)
                 prepare_history(con)
                 con.execute("COMMIT")
             except Exception:
