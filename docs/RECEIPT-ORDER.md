@@ -1,0 +1,5 @@
+# Receipt order experiment
+
+Use the serialized DuckDB writer to assign a persistent order to new receipts. Preserve the original unsequenced prefix on upgrade. The read-only approval replay should select receipts through the triggering commit even when new timestamps tie or move backward. Unsequenced historical receipts must retain their original timestamp ordering and fail closed when the required historical prefix is ambiguous. Repeating a delivery must preserve its first receipt.
+
+On synthetic seed 173 sign mesa-EUR-01 revision 2, give both source receipts an identical timestamp, and repeat the cumulative replay three times. Compare the reconstructed signed state and receipt order with the expected base and late files. Report elapsed local wall times separately from fixture setup. As a negative control replay the same tied receipts without sequence evidence. Exercise a legacy prefix followed by new receipts, a retry, and exclusion of a subsequent delivery in regressions. Run the existing financial and parity checks. This experiment trusts the stored statement contract and writer protocol.
