@@ -1,7 +1,13 @@
-"""Validate the bytes and deposit of one independently retained settlement statement."""
+"""Check deposits from a pinned statement or a test issuer's signed book."""
 import hashlib
 import json
 from pathlib import Path
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+SCOPE_FIELDS = ("batch", "processor", "currency")
+TEST_ISSUER_KEYS = {"mesa": "6984a9384b110fc60a4031ef7f408194d6c9c93508e5e435acb071d21945f14d"}
 
 
 def unique_fields(pairs):
@@ -11,30 +17,74 @@ def unique_fields(pairs):
     return fields
 
 
+def parse_entry(row):
+    if (not isinstance(row, dict) or row.keys() != {*SCOPE_FIELDS, "deposit_minor"}
+            or any(not isinstance(row[field], str) or not row[field] for field in SCOPE_FIELDS)
+            or type(row["deposit_minor"]) is not int
+            or not -(2**63) <= row["deposit_minor"] < 2**63):
+        raise ValueError("invalid statement entry")
+    return tuple(row[field] for field in SCOPE_FIELDS), row["deposit_minor"]
+
+
+def compare_deposit(evidence, amount, deposit):
+    evidence = {**evidence, "deposit_minor": amount}
+    if deposit != amount:
+        return {**evidence, "status": "statement_deposit_mismatch", "stored_deposit_minor": deposit}
+    return {**evidence, "status": "contract_match"}
+
+
 def check_statement(path, expected_sha, key, deposit):
     try:
         payload = Path(path).read_bytes()
     except OSError:
         return {"status": "statement_unreadable"}
-
-    digest = hashlib.sha256(payload).hexdigest()
-    evidence = {"sha256": digest}
-    if digest != expected_sha:
+    evidence = {"sha256": hashlib.sha256(payload).hexdigest()}
+    if evidence["sha256"] != expected_sha:
         return {**evidence, "status": "statement_digest_mismatch"}
     try:
-        row = json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields)
+        scope, amount = parse_entry(json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields))
     except (ValueError, RecursionError):
         return {**evidence, "status": "invalid_statement"}
-
-    fields = ("batch", "processor", "currency")
-    if (not isinstance(row, dict) or row.keys() != {*fields, "deposit_minor"}
-            or any(not isinstance(row[field], str) or not row[field] for field in fields)
-            or type(row["deposit_minor"]) is not int
-            or not -(2**63) <= row["deposit_minor"] < 2**63):
-        return {**evidence, "status": "invalid_statement"}
-    if tuple(row[field] for field in fields) != tuple(key):
+    if scope != tuple(key):
         return {**evidence, "status": "statement_scope_mismatch"}
-    evidence["deposit_minor"] = row["deposit_minor"]
-    if deposit != row["deposit_minor"]:
-        return {**evidence, "status": "statement_deposit_mismatch", "stored_deposit_minor": deposit}
-    return {**evidence, "status": "contract_match"}
+    return compare_deposit(evidence, amount, deposit)
+
+
+def check_signed_statement(path, signature_file, key, deposit):
+    issuer = key[1]
+    pin = TEST_ISSUER_KEYS.get(issuer)
+    if pin is None:
+        return {"status": "unknown_statement_issuer"}
+    try:
+        payload = Path(path).read_bytes()
+        signature = Path(signature_file).read_bytes()
+    except OSError:
+        return {"status": "statement_unreadable"}
+    evidence = {"sha256": hashlib.sha256(payload).hexdigest(), "expected_issuer": issuer}
+    try:
+        public_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(pin))
+        public_key.verify(bytes.fromhex(signature.decode("ascii")), payload)
+    except (InvalidSignature, ValueError):
+        return {**evidence, "status": "statement_signature_invalid"}
+    evidence["verified_public_key"] = pin
+    try:
+        book = json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields)
+        if (not isinstance(book, dict) or book.keys() != {"issuer", "entries"}
+                or not isinstance(book["entries"], list) or not book["entries"]):
+            raise ValueError("invalid statement book")
+        if book["issuer"] != issuer:
+            return {**evidence, "status": "statement_issuer_mismatch"}
+        deposits = {}
+        for row in book["entries"]:
+            scope, amount = parse_entry(row)
+            if scope[1] != issuer:
+                return {**evidence, "status": "statement_issuer_mismatch"}
+            if scope in deposits:
+                return {**evidence, "status": "duplicate_statement_scope"}
+            deposits[scope] = amount
+    except (ValueError, RecursionError):
+        return {**evidence, "status": "invalid_statement"}
+    evidence["entries"] = len(deposits)
+    if tuple(key) not in deposits:
+        return {**evidence, "status": "statement_scope_mismatch"}
+    return compare_deposit(evidence, deposits[tuple(key)], deposit)

@@ -30,6 +30,12 @@ jobs:
             --manifest base ci-run/base.parquet --manifest late ci-run/late.parquet \
             --statement evidence/statements/mesa-eur-01.json 0cb9bc1fddfb8884f59ded010ad7e7b703d244673e4adf5e11acdfb373d9b424 > ci-run/statement-replay.json
           cmp evidence/statement-replay.json ci-run/statement-replay.json
+      - name: Verify the selected close against a signed statement book
+        run: |
+          python -m recon.approval_replay ci-run/signed.duckdb mesa-EUR-01 mesa EUR 2 \
+            --manifest base ci-run/base.parquet --manifest late ci-run/late.parquet \
+            --signed-statement evidence/statements/mesa-book.json evidence/statements/mesa-book.sig > ci-run/signed-book-replay.json
+          cmp evidence/signed-book-replay.json ci-run/signed-book-replay.json
       - run: python -m recon.receipt_order_drill ci-run > ci-run/receipt-order.json
       - run: python -m recon.bigquery_parity --output parity-out
       - run: cmp evidence/bigquery-parity-local.json parity-out/parity-report.json
@@ -37,6 +43,7 @@ jobs:
         with:
           name: local-reconciliation-evidence
           path: |
+            ci-run/signed-book-replay.json
             ci-run/statement-replay.json
             ci-run/receipt-order.json
             ci-run/cumulative-replay.json
