@@ -1,5 +1,6 @@
 from dataclasses import replace
 from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -41,6 +42,28 @@ class ApprovalReplayTest(unittest.TestCase):
         self.assertEqual([x["run"] for x in result["verified_runs"]], ["base", "other", "addition"])
         self.assertEqual(result["signed_state_sha"], result["replayed_state_sha"])
         self.assertEqual(original, sha256(self.db.read_bytes()).digest())
+
+    def test_independent_statement_and_signed_journal(self):
+        path = self.db.with_suffix(".json")
+        original_db = sha256(self.db.read_bytes()).digest()
+        row = dict(batch="A", processor="orbit", currency="USD", deposit_minor=100)
+
+        def write(**overrides):
+            path.write_text(json.dumps({**row, **overrides}))
+            return sha256(path.read_bytes()).hexdigest()
+
+        def check(digest, files=None):
+            return replay(self.db, self.key, 2, self.files if files is None else files,
+                          statement=(path, digest))["status"]
+
+        original_digest = write()
+        self.assertEqual(check(original_digest), "verified")
+        self.assertEqual(check(original_digest, {}), "source_not_supplied")
+        altered = write(deposit_minor=101)
+        self.assertEqual(check(original_digest), "statement_digest_mismatch")
+        self.assertEqual(check(altered), "statement_deposit_mismatch")
+        self.assertEqual(check(write(currency="EUR")), "statement_scope_mismatch")
+        self.assertEqual(sha256(self.db.read_bytes()).digest(), original_db)
 
     def test_missing_or_substituted_prior_source(self):
         files = self.files.copy()

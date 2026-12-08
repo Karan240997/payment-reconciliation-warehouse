@@ -163,3 +163,17 @@ The command opens the signed warehouse read-only and rebuilds an independent tem
 The proof trusts the stored statement contract, receipt ledger and the chronology of its serialized writer. Each new receipt carries a persisted sequence assigned under the writer lock. The replay orders these receipts by sequence even when their wall clocks tie or move backward. An upgraded database keeps its older receipts unsequenced. If two required legacy timestamps tie or one is missing, the replay reports ambiguous order. Gaps in sequence values are allowed. Original statement documents and reconstruction of a deleted receipt ledger require separate evidence. See the [experiment protocol](docs/CUMULATIVE-REPLAY.md).
 
 To exercise the tied-clock control, run `python -m recon.receipt_order_drill out --repeats 3` after the default demo. The drill uses a temporary signed copy, gives both receipts the same timestamp, and compares reconstruction with and without persisted sequence evidence. Reported times cover cumulative replay only. The synthetic case and acceptance criteria are in the [receipt order protocol](docs/RECEIPT-ORDER.md).
+
+### Verify a close against a retained processor statement
+
+After signing the demo revision above, replay it with the separately supplied synthetic Mesa statement and its protocol-pinned SHA-256.
+
+```sh
+python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
+  --manifest base out/base.parquet --manifest late out/late.parquet \
+  --statement evidence/statements/mesa-eur-01.json 0cb9bc1fddfb8884f59ded010ad7e7b703d244673e4adf5e11acdfb373d9b424
+```
+
+The verifier reads the statement once, checks its bytes against the supplied digest, then compares its batch, processor, currency and integer deposit with the selected contract. A successful overall result also requires the retained journal manifests to reconstruct the signed revision. JSON output distinguishes a substituted file, a different close key and a different deposit. The original warehouse stays read-only. Omitting `--statement` uses the stored contract alone.
+
+The [protocol](docs/INDEPENDENT-STATEMENT.md) freezes the 3,352,171-minor-unit synthetic deposit before replay. In an operational system the expected digest would need an authenticated independent channel. This repository uses a published fixture and does not establish processor identity or attest original real-world statements.
