@@ -7,10 +7,11 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from .manifest import manifest_snapshot
+from .processor_statement import check_statement
 from .store import apply, has_receipt_order, init, timeline
 
 
-def replay(database, key, revision, manifests):
+def replay(database, key, revision, manifests, *, statement=None):
     report = {"key": list(key), "revision": revision, "verified_runs": []}
     with duckdb.connect(str(database), read_only=True) as source:
         source.execute("BEGIN")
@@ -46,6 +47,12 @@ def replay(database, key, revision, manifests):
             return {**report, "status": "ambiguous_receipt_order"}
         statements = source.execute("SELECT * FROM statements").fetchall()
 
+    if statement is not None:
+        deposit = next((row[3] for row in statements if row[:3] == tuple(key)), None)
+        report["statement"] = check_statement(*statement, key, deposit)
+        if report["statement"]["status"] != "contract_match":
+            return {**report, "status": report["statement"]["status"]}
+
     with TemporaryDirectory() as folder:
         rebuilt = Path(folder) / "replay.duckdb"
         init(rebuilt, statements)
@@ -79,11 +86,14 @@ def main():
     parser.add_argument("currency")
     parser.add_argument("revision", type=int)
     parser.add_argument("--manifest", action="append", nargs=2, default=[], metavar=("RUN", "PARQUET"))
+    parser.add_argument("--statement", nargs=2, metavar=("JSON_FILE", "EXPECTED_SHA256"),
+                        help="Check the selected deposit against a separately pinned statement.")
     args = parser.parse_args()
     manifests = dict(args.manifest)
     if len(manifests) != len(args.manifest):
         parser.error("each run ID may be supplied only once")
-    report = replay(args.database, (args.batch, args.processor, args.currency), args.revision, manifests)
+    report = replay(args.database, (args.batch, args.processor, args.currency), args.revision, manifests,
+                    statement=args.statement)
     print(json.dumps(report, indent=2))
     return 0 if report["status"] == "verified" else 1
 
