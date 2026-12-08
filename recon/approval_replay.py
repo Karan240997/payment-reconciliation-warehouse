@@ -7,11 +7,13 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from .manifest import manifest_snapshot
-from .processor_statement import check_statement
+from .processor_statement import check_signed_statement, check_statement
 from .store import apply, has_receipt_order, init, timeline
 
 
-def replay(database, key, revision, manifests, *, statement=None):
+def replay(database, key, revision, manifests, *, statement=None, signed_statement=None):
+    if statement is not None and signed_statement is not None:
+        raise ValueError("Select one statement verification mode.")
     report = {"key": list(key), "revision": revision, "verified_runs": []}
     with duckdb.connect(str(database), read_only=True) as source:
         source.execute("BEGIN")
@@ -47,9 +49,10 @@ def replay(database, key, revision, manifests, *, statement=None):
             return {**report, "status": "ambiguous_receipt_order"}
         statements = source.execute("SELECT * FROM statements").fetchall()
 
-    if statement is not None:
+    if statement is not None or signed_statement is not None:
         deposit = next((row[3] for row in statements if row[:3] == tuple(key)), None)
-        report["statement"] = check_statement(*statement, key, deposit)
+        report["statement"] = (check_signed_statement(*signed_statement, key, deposit) if signed_statement is not None
+                               else check_statement(*statement, key, deposit))
         if report["statement"]["status"] != "contract_match":
             return {**report, "status": report["statement"]["status"]}
 
@@ -86,14 +89,17 @@ def main():
     parser.add_argument("currency")
     parser.add_argument("revision", type=int)
     parser.add_argument("--manifest", action="append", nargs=2, default=[], metavar=("RUN", "PARQUET"))
-    parser.add_argument("--statement", nargs=2, metavar=("JSON_FILE", "EXPECTED_SHA256"),
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--signed-statement", nargs=2, metavar=("BOOK_JSON", "ED25519_SIGNATURE_HEX"),
+                      help="Verify exact document bytes with the pinned test issuer key.")
+    mode.add_argument("--statement", nargs=2, metavar=("JSON_FILE", "EXPECTED_SHA256"),
                         help="Check the selected deposit against a separately pinned statement.")
     args = parser.parse_args()
     manifests = dict(args.manifest)
     if len(manifests) != len(args.manifest):
         parser.error("each run ID may be supplied only once")
     report = replay(args.database, (args.batch, args.processor, args.currency), args.revision, manifests,
-                    statement=args.statement)
+                    statement=args.statement, signed_statement=args.signed_statement)
     print(json.dumps(report, indent=2))
     return 0 if report["status"] == "verified" else 1
 
