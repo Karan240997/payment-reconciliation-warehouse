@@ -25,7 +25,7 @@ class SignedBookTest(unittest.TestCase):
         sibling = {**row, 'batch': 'B'}
         book = dict(issuer='simulator', entries=[row, sibling])
         with (TemporaryDirectory() as tmp,
-              patch.dict(TEST_ISSUER_KEYS, simulator=private.public_key().public_bytes_raw().hex())):
+              patch.dict(TEST_ISSUER_KEYS, simulator=((1, private.public_key().public_bytes_raw().hex()),))):
             data = Path(tmp) / "book.json"
             sig = Path(tmp) / "book.sig"
 
@@ -52,3 +52,31 @@ class SignedBookTest(unittest.TestCase):
             self.assertEqual(check_signed_statement(data, sig, target, 123)['status'], 'statement_signature_invalid')
             self.assertEqual(check_signed_statement(data, sig, ('A', 'unknown', 'USD'), 123)['status'],
                              'unknown_statement_issuer')
+
+    def test_published_rotation_requires_the_expected_key_epoch(self):
+        folder = Path(__file__).resolve().parents[1] / 'evidence/statements'
+        scope = ('mesa-EUR-01', 'mesa', 'EUR')
+        for name, version, wrong in [('mesa-book', 1, 2), ('mesa-book-v2', 2, 1)]:
+            with self.subTest(name=name):
+                files = (folder / f'{name}.json', folder / f'{name}.sig')
+                good = check_signed_statement(*files, scope, 3352171, expected_version=version)
+                self.assertEqual(good['status'], 'contract_match')
+                self.assertEqual(check_signed_statement(*files, scope, 3352171, expected_version=wrong)['status'],
+                                 'statement_signature_invalid')
+        self.assertEqual(check_signed_statement(folder / 'mesa-book-v2.json', folder / 'mesa-book-v2.sig',
+                                                scope, 3352171, expected_version=3)['status'],
+                         'statement_version_mismatch')
+
+    def test_version_is_strict_and_authenticated(self):
+        key = Ed25519PrivateKey.generate()
+        row = dict(batch='B', processor='test', currency='EUR', deposit_minor=10)
+        pin = key.public_key().public_bytes_raw().hex()
+        with TemporaryDirectory() as folder, patch.dict(TEST_ISSUER_KEYS, test=((2, pin),)):
+            path, sig = Path(folder) / 'book', Path(folder) / 'signature'
+            for version in (True, 2.0, '2', -1, 1, 3, 2):
+                payload = json.dumps(dict(issuer='test', entries=[row], version=version)).encode()
+                path.write_bytes(payload)
+                sig.write_text(key.sign(payload).hex())
+                result = check_signed_statement(path, sig, ('B', 'test', 'EUR'), 10, expected_version=2)
+                expected = 'contract_match' if type(version) is int and version == 2 else 'statement_version_mismatch'
+                self.assertEqual(result['status'], expected)

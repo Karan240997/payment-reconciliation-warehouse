@@ -7,7 +7,13 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 SCOPE_FIELDS = ("batch", "processor", "currency")
-TEST_ISSUER_KEYS = {"mesa": "6984a9384b110fc60a4031ef7f408194d6c9c93508e5e435acb071d21945f14d"}
+# Each inclusive start version selects a pinned test key until the next rotation.
+TEST_ISSUER_KEYS = {
+    "mesa": (
+        (1, "6984a9384b110fc60a4031ef7f408194d6c9c93508e5e435acb071d21945f14d"),
+        (2, "6b8d5d7d7a0c2ad94b3281a0dbfd0fa070b452e8981485f8a5ee4b1460fd20fc"),
+    ),
+}
 
 
 def unique_fields(pairs):
@@ -50,9 +56,12 @@ def check_statement(path, expected_sha, key, deposit):
     return compare_deposit(evidence, amount, deposit)
 
 
-def check_signed_statement(path, signature_file, key, deposit):
+def check_signed_statement(path, signature_file, key, deposit, *, expected_version=1):
     issuer = key[1]
-    pin = TEST_ISSUER_KEYS.get(issuer)
+    if type(expected_version) is not int or expected_version < 1:
+        raise ValueError("Expected statement version must be a positive integer")
+    pin = next((pub for start, pub in reversed(TEST_ISSUER_KEYS.get(issuer, ()))
+                if start <= expected_version), None)
     if pin is None:
         return {"status": "unknown_statement_issuer"}
     try:
@@ -69,9 +78,14 @@ def check_signed_statement(path, signature_file, key, deposit):
     evidence["verified_public_key"] = pin
     try:
         book = json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields)
-        if (not isinstance(book, dict) or book.keys() != {"issuer", "entries"}
+        required = {"issuer", "entries"} if expected_version == 1 else {"issuer", "version", "entries"}
+        if (not isinstance(book, dict) or book.keys() != required
                 or not isinstance(book["entries"], list) or not book["entries"]):
             raise ValueError("invalid statement book")
+        if expected_version > 1:
+            if type(book["version"]) is not int or book["version"] != expected_version:
+                return {**evidence, "status": "statement_version_mismatch"}
+            evidence["verified_statement_version"] = expected_version
         if book["issuer"] != issuer:
             return {**evidence, "status": "statement_issuer_mismatch"}
         deposits = {}
