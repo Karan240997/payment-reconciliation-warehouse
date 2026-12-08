@@ -11,7 +11,10 @@ from .processor_statement import check_signed_statement, check_statement
 from .store import apply, has_receipt_order, init, timeline
 
 
-def replay(database, key, revision, manifests, *, statement=None, signed_statement=None):
+def replay(database, key, revision, manifests, *, statement=None, signed_statement=None,
+           expected_statement_version=None):
+    if expected_statement_version is not None and signed_statement is None:
+        raise ValueError("Expected statement version requires a signed statement.")
     if statement is not None and signed_statement is not None:
         raise ValueError("Select one statement verification mode.")
     report = {"key": list(key), "revision": revision, "verified_runs": []}
@@ -51,8 +54,11 @@ def replay(database, key, revision, manifests, *, statement=None, signed_stateme
 
     if statement is not None or signed_statement is not None:
         deposit = next((row[3] for row in statements if row[:3] == tuple(key)), None)
-        report["statement"] = (check_signed_statement(*signed_statement, key, deposit) if signed_statement is not None
-                               else check_statement(*statement, key, deposit))
+        if signed_statement is None:
+            report["statement"] = check_statement(*statement, key, deposit)
+        else:
+            version = 1 if expected_statement_version is None else expected_statement_version
+            report["statement"] = check_signed_statement(*signed_statement, key, deposit, expected_version=version)
         if report["statement"]["status"] != "contract_match":
             return {**report, "status": report["statement"]["status"]}
 
@@ -94,12 +100,18 @@ def main():
                       help="Verify exact document bytes with the pinned test issuer key.")
     mode.add_argument("--statement", nargs=2, metavar=("JSON_FILE", "EXPECTED_SHA256"),
                         help="Check the selected deposit against a separately pinned statement.")
+    parser.add_argument("--expected-statement-version", type=int, metavar="N",
+                        help="Select the expected signed book version (default: 1, archived format).")
     args = parser.parse_args()
+    if args.expected_statement_version is not None and (args.signed_statement is None
+                                                        or args.expected_statement_version < 1):
+        parser.error("--expected-statement-version requires --signed-statement and a positive version")
     manifests = dict(args.manifest)
     if len(manifests) != len(args.manifest):
         parser.error("each run ID may be supplied only once")
     report = replay(args.database, (args.batch, args.processor, args.currency), args.revision, manifests,
-                    statement=args.statement, signed_statement=args.signed_statement)
+                    statement=args.statement, signed_statement=args.signed_statement,
+                    expected_statement_version=args.expected_statement_version)
     print(json.dumps(report, indent=2))
     return 0 if report["status"] == "verified" else 1
 

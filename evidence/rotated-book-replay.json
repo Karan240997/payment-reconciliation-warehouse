@@ -1,0 +1,37 @@
+{
+  "key": [
+    "mesa-EUR-01",
+    "mesa",
+    "EUR"
+  ],
+  "revision": 2,
+  "verified_runs": [
+    {
+      "run": "base",
+      "sha256": "1057407f7ec078d8172b97a2604e4c44dfdcf30d5c786ac64921236b261d4ef3",
+      "receipt_order": 1
+    },
+    {
+      "run": "late",
+      "sha256": "8de51150836247be2d95f734065f830a5238e7a4c203897483069842de915313",
+      "receipt_order": 2
+    }
+  ],
+  "trigger_run": "late",
+  "signed_state_sha": "178bcac9a3fcd2a29d81c71ccc31a2a776da3eb770292ea4ba21f26ab9694345",
+  "statement": {
+    "sha256": "30dede0173602dd081446be353df75c1e7d5e5d15f4fe6bba3c8a8c4c33148fc",
+    "expected_issuer": "mesa",
+    "verified_public_key": "6b8d5d7d7a0c2ad94b3281a0dbfd0fa070b452e8981485f8a5ee4b1460fd20fc",
+    "verified_statement_version": 2,
+    "entries": 2,
+    "deposit_minor": 3352171,
+    "status": "contract_match"
+  },
+  "revision_runs": [
+    "base",
+    "late"
+  ],
+  "status": "verified",
+  "replayed_state_sha": "178bcac9a3fcd2a29d81c71ccc31a2a776da3eb770292ea4ba21f26ab9694345"
+}

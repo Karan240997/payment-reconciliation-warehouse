@@ -191,3 +191,18 @@ python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
 ```
 
 The [frozen protocol](docs/SIGNED-STATEMENT.md) pins the synthetic issuer's verification key. This check compares the deposit for the selected close. Other entries receive structural and issuer checks. The fixture uses two previously published amounts and has no connection to an external processor or key-management system.
+
+### Replay statements across key rotation
+
+The Mesa test issuer changed its signing key at statement version 2. Specify the version expected for the replay from a trusted source. The verifier selects exactly one issuer key from the configured rotation schedule. The signed document must also carry the expected integer version, so a version 2 book cannot satisfy a version 3 request under the same key.
+
+The original command above defaults to the archived version 1 format. For version 2, use the same prepared warehouse and delivery manifests:
+
+```sh
+python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
+  --manifest base out/base.parquet --manifest late out/late.parquet \
+  --signed-statement evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+  --expected-statement-version 2
+```
+
+Compare the output with the [rotated replay](evidence/rotated-book-replay.json) and the [archived replay](evidence/signed-book-replay.json). Both reproduce the same approved financial state. Passing version 2 with the archived files selects the new key and rejects the signature. Historical replay trusts the original pin. An operator enforcing currentness must supply the independently expected version. Key revocation, live issuer identity and real processor trust remain outside this lab. [Frozen protocol](docs/KEY-ROTATION.md)
