@@ -1,0 +1,17 @@
+{
+  "issuer": "mesa",
+  "entries": [
+    {
+      "batch": "mesa-EUR-01",
+      "processor": "mesa",
+      "currency": "EUR",
+      "deposit_minor": 3352171
+    },
+    {
+      "batch": "mesa-EUR-02",
+      "processor": "mesa",
+      "currency": "EUR",
+      "deposit_minor": 3724902
+    }
+  ]
+}
