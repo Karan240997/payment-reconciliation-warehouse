@@ -20,10 +20,14 @@ def current_policy(statement):
     return {"revision": POLICY_REVISION, "key_status": "revoked" if key in REVOKED_KEYS else "active"}
 
 
+def checkpoint_sha256(report):
+    encoded = json.dumps(report, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def archived_decision(report):
     """Called only after the signed book and the reconstructed financial state agree."""
-    encoded = json.dumps(report, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    digest = hashlib.sha256(encoded).hexdigest()
+    digest = checkpoint_sha256(report)
     former_revision = ARCHIVED_DECISIONS.get(digest)
     decision = {"current_policy": current_policy(report["statement"]), "checkpoint_sha256": digest}
     if former_revision is None:

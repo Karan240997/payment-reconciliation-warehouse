@@ -1,0 +1,28 @@
+{
+  "status": "verified_historical",
+  "checkpoint_sha256": "604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04",
+  "key": [
+    "mesa-EUR-01",
+    "mesa",
+    "EUR"
+  ],
+  "revision": 2,
+  "state_sha256": "178bcac9a3fcd2a29d81c71ccc31a2a776da3eb770292ea4ba21f26ab9694345",
+  "deposit_minor": 3352171,
+  "canonical_events_in_close": 834,
+  "deliveries": [
+    {
+      "run": "base",
+      "rows": 100000
+    },
+    {
+      "run": "late",
+      "rows": 3002
+    }
+  ],
+  "historical_policy_revision": 1,
+  "current_policy": {
+    "revision": 2,
+    "key_status": "revoked"
+  }
+}
