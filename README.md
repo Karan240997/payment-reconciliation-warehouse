@@ -220,3 +220,24 @@ cat out/issuer-revocation-seconds.json
 ```
 
 The [revocation protocol](docs/ISSUER-REVOCATION.md) models one discrete policy transition. The checkpoints establish what this repository had already recorded. They do not establish a real processor identity, a trusted signing time, freshness, or an external revocation feed.
+
+### Send a historical approval to an offline auditor
+
+The seed-173 Mesa audit travels as five stored ZIP members: the pre-incident decision, signed book, detached signature and two ordered Parquet deliveries. Build it after running the standard demo:
+
+```sh
+python -m recon.export_bundle out/signed.zip --decision evidence/signed-book-replay.json \
+  --statement evidence/statements/mesa-book.json evidence/statements/mesa-book.sig \
+  --manifest base out/base.parquet --manifest late out/late.parquet
+```
+
+Send the ZIP to an auditor who has the verifier and its pinned dependencies. Supply the expected canonical decision digest through an independent trusted channel. The auditor can run this command on a fresh machine without the producing DuckDB database or any loose manifest:
+
+```sh
+python -m recon.verify_bundle signed.zip \
+  --checkpoint 604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04
+```
+
+The verifier checks the independent pin against both the enclosed decision and its trusted registry of recorded approvals. It verifies the exact signed book and each delivery, rebuilds the close in a temporary DuckDB database, and compares the receipt order, contributing runs, financial fingerprint and balanced revision. The result reports historical approval separately from today's simulated issuer-key status. Both published versions cover the same EUR close. See the [original-key result](evidence/portable-audit-signed.json), [rotated-key result](evidence/portable-audit-rotated.json) and [precommitted protocol](docs/PORTABLE-AUDIT.md).
+
+Version 1 accepts stored ZIPs up to 64 MiB, with up to 32 MiB per delivery. Decision and statement JSON are limited to 1 MiB each, and the detached signature to 1 KiB. The input is read-only. Allow writable temporary space for the DuckDB database, its journal, a delivery and the ingestion snapshot, and ensure `TMPDIR` has room for them. The original-key fixture used approximately 27.4 MiB of temporary files at the largest 10 ms sample on the local host. The ZIP limit does not cap reconstructed DuckDB table size, and sampling can miss peaks. Export stages and verifies its own ZIP before atomically replacing its destination, so it also needs room for the ZIP on the destination filesystem. Each of the two historical decisions in the synthetic registry has its own checkpoint. This workflow demonstrates transfer and replay using the same reconciliation rules; it cannot establish an external processor's identity, signing time or present authorization.

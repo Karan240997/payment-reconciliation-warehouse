@@ -34,6 +34,20 @@ jobs:
         run: |
           python -m recon.issuer_revocation_drill ci-run
           cmp evidence/issuer-revocation.json ci-run/issuer-revocation.json
+      - name: Export independently checkpointed synthetic approvals
+        run: |
+          for pair in 'signed mesa-book' 'rotated mesa-book-v2'; do
+            read -r label book <<< "$pair"
+            python -m recon.export_bundle "ci-run/$label.zip" --decision "evidence/$label-book-replay.json" \
+              --statement "evidence/statements/$book.json" "evidence/statements/$book.sig" \
+              --manifest base ci-run/base.parquet --manifest late ci-run/late.parquet
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-approvals
+          path: |
+            ci-run/signed.zip
+            ci-run/rotated.zip
       - run: python -m recon.receipt_order_drill ci-run > ci-run/receipt-order.json
       - run: python -m recon.bigquery_parity --output parity-out
       - run: cmp evidence/bigquery-parity-local.json parity-out/parity-report.json
@@ -51,3 +65,25 @@ jobs:
             ci-run/index.html
             parity-out/parity-report.json
             parity-out/native-parity.sql
+  offline-auditor:
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-approvals
+          path: audit-input
+      - name: Rebuild both closes on a fresh runner using independent pins
+        run: |
+          python -m recon.verify_bundle audit-input/signed.zip \
+            --checkpoint 604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04 > audit-input/signed.json
+          python -m recon.verify_bundle audit-input/rotated.zip \
+            --checkpoint b6fb05b802da85519b077cbc78c82707a399f3b31c577c546957353ab0296b1e > audit-input/rotated.json
+          cmp evidence/portable-audit-signed.json audit-input/signed.json
+          cmp evidence/portable-audit-rotated.json audit-input/rotated.json
