@@ -187,7 +187,7 @@ After preparing the signed demo warehouse and the two delivery manifests above, 
 ```sh
 python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
   --manifest base out/base.parquet --manifest late out/late.parquet \
-  --signed-statement evidence/statements/mesa-book.json evidence/statements/mesa-book.sig
+  --signed-statement evidence/statements/mesa-book.json evidence/statements/mesa-book.sig --historical-decision
 ```
 
 The [frozen protocol](docs/SIGNED-STATEMENT.md) pins the synthetic issuer's verification key. This check compares the deposit for the selected close. Other entries receive structural and issuer checks. The fixture uses two previously published amounts and has no connection to an external processor or key-management system.
@@ -196,7 +196,7 @@ The [frozen protocol](docs/SIGNED-STATEMENT.md) pins the synthetic issuer's veri
 
 The Mesa test issuer changed its signing key at statement version 2. Specify the version expected for the replay from a trusted source. The verifier selects exactly one issuer key from the configured rotation schedule. The signed document must also carry the expected integer version, so a version 2 book cannot satisfy a version 3 request under the same key.
 
-The original command above defaults to the archived version 1 format. For version 2, use the same prepared warehouse and delivery manifests:
+The archived version 1 book above requires an explicit historical decision. New verifications use the current revocation policy. For version 2, use the same prepared warehouse and delivery manifests:
 
 ```sh
 python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
@@ -205,4 +205,18 @@ python -m recon.approval_replay out/signed.duckdb mesa-EUR-01 mesa EUR 2 \
   --expected-statement-version 2
 ```
 
-Compare the output with the [rotated replay](evidence/rotated-book-replay.json) and the [archived replay](evidence/signed-book-replay.json). Both reproduce the same approved financial state. Passing version 2 with the archived files selects the new key and rejects the signature. Historical replay trusts the original pin. An operator enforcing currentness must supply the independently expected version. Key revocation, live issuer identity and real processor trust remain outside this lab. [Frozen protocol](docs/KEY-ROTATION.md)
+The archived version 1 and rotated version 2 books both cover the same approved close. The [rotation protocol](docs/KEY-ROTATION.md) defines the key eligible for each independently supplied book version. Signature verification alone cannot authorize a revoked key.
+
+### Reproduce an approval after issuer key revocation
+
+Synthetic policy revision 2 revokes the original Mesa public key. Current use of that key returns `statement_key_revoked` and exits 1 before loading the manifests. The replacement key remains active. For audit use, `--historical-decision` verifies the signature, selected deposit and journal, then compares the reconstructed approval with checkpoints from [the pre-incident commit](https://github.com/Karan240997/payment-reconciliation-warehouse/tree/042752967dd258328fdf8a450c112dadd74ce938/evidence). Checkpoints bind the book and key, the selected close revision, ordered source manifests and financial fingerprint. A successful audit returns `verified_historical`, the former policy revision and the current key status. The two pinned decisions cover Mesa EUR batch 01. An unrecorded sibling approval fails even when signed bytes and financial records agree.
+
+After preparing `out/signed.duckdb` as above, reproduce the pass/fail controls and collect local CLI timings:
+
+```sh
+python -m recon.issuer_revocation_drill out --rounds 3
+cmp evidence/issuer-revocation.json out/issuer-revocation.json
+cat out/issuer-revocation-seconds.json
+```
+
+The [revocation protocol](docs/ISSUER-REVOCATION.md) models one discrete policy transition. The checkpoints establish what this repository had already recorded. They do not establish a real processor identity, a trusted signing time, freshness, or an external revocation feed.

@@ -6,13 +6,16 @@ from tempfile import TemporaryDirectory
 
 import duckdb
 
+from .issuer_policy import archived_decision, current_policy
 from .manifest import manifest_snapshot
 from .processor_statement import check_signed_statement, check_statement
 from .store import apply, has_receipt_order, init, timeline
 
 
 def replay(database, key, revision, manifests, *, statement=None, signed_statement=None,
-           expected_statement_version=None):
+           expected_statement_version=None, historical_decision=False):
+    if historical_decision and signed_statement is None:
+        raise ValueError("Historical decisions require a signed statement.")
     if expected_statement_version is not None and signed_statement is None:
         raise ValueError("Expected statement version requires a signed statement.")
     if statement is not None and signed_statement is not None:
@@ -62,6 +65,12 @@ def replay(database, key, revision, manifests, *, statement=None, signed_stateme
         if report["statement"]["status"] != "contract_match":
             return {**report, "status": report["statement"]["status"]}
 
+    if signed_statement is not None and not historical_decision:
+        policy = current_policy(report["statement"])
+        report["current_policy"] = policy
+        if policy["key_status"] == "revoked":
+            return {**report, "status": "statement_key_revoked"}
+
     with TemporaryDirectory() as folder:
         rebuilt = Path(folder) / "replay.duckdb"
         init(rebuilt, statements)
@@ -83,8 +92,10 @@ def replay(database, key, revision, manifests, *, statement=None, signed_stateme
         last = history[-1] if history else {}
         matches = (last.get("revision"), last.get("run_id"), last.get("state_sha"),
                    last.get("status"), last.get("variance")) == (revision, trigger, state, status, variance)
-        return {**report, "status": "verified" if matches else "state_mismatch",
-                "replayed_state_sha": last.get("state_sha")}
+        report.update(status="verified" if matches else "state_mismatch", replayed_state_sha=last.get("state_sha"))
+        if historical_decision and matches:
+            return archived_decision(report)
+        return report
 
 
 def main():
@@ -102,7 +113,11 @@ def main():
                         help="Check the selected deposit against a separately pinned statement.")
     parser.add_argument("--expected-statement-version", type=int, metavar="N",
                         help="Select the expected signed book version (default: 1, archived format).")
+    parser.add_argument("--historical-decision", action="store_true",
+                        help="Reproduce a pinned past approval under its original policy.")
     args = parser.parse_args()
+    if args.historical_decision and args.signed_statement is None:
+        parser.error("--historical-decision requires --signed-statement")
     if args.expected_statement_version is not None and (args.signed_statement is None
                                                         or args.expected_statement_version < 1):
         parser.error("--expected-statement-version requires --signed-statement and a positive version")
@@ -111,9 +126,9 @@ def main():
         parser.error("each run ID may be supplied only once")
     report = replay(args.database, (args.batch, args.processor, args.currency), args.revision, manifests,
                     statement=args.statement, signed_statement=args.signed_statement,
-                    expected_statement_version=args.expected_statement_version)
+                    expected_statement_version=args.expected_statement_version, historical_decision=args.historical_decision)
     print(json.dumps(report, indent=2))
-    return 0 if report["status"] == "verified" else 1
+    return 0 if report["status"] in {"verified", "verified_historical"} else 1
 
 
 if __name__ == "__main__":
