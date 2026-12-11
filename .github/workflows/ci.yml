@@ -42,6 +42,15 @@ jobs:
               --statement "evidence/statements/$book.json" "evidence/statements/$book.sig" \
               --manifest base ci-run/base.parquet --manifest late ci-run/late.parquet
           done
+      - name: Pack two checkpointed key versions with shared deliveries
+        run: |
+          python -m recon.batch_bundle pack ci-run/approval-batch.zip --index evidence/approval-batch-index.json \
+            --index-sha256 15a6798b61a754ea1d80eed8c622005d6cce3f14e97cc54bc5d20963b4ac1488 \
+            ci-run/signed.zip ci-run/rotated.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: complete-approval-batch
+          path: ci-run/approval-batch.zip
       - uses: actions/upload-artifact@v4
         with:
           name: portable-approvals
@@ -87,3 +96,22 @@ jobs:
             --checkpoint b6fb05b802da85519b077cbc78c82707a399f3b31c577c546957353ab0296b1e > audit-input/rotated.json
           cmp evidence/portable-audit-signed.json audit-input/signed.json
           cmp evidence/portable-audit-rotated.json audit-input/rotated.json
+  batch-auditor:
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: complete-approval-batch
+          path: audit-input
+      - name: Verify the complete batch without standalone approval ZIPs or source warehouse
+        run: |
+          python -m recon.batch_bundle verify audit-input/approval-batch.zip \
+            --index-sha256 15a6798b61a754ea1d80eed8c622005d6cce3f14e97cc54bc5d20963b4ac1488 > audit-input/report.json
+          cmp evidence/complete-approval-batch.json audit-input/report.json

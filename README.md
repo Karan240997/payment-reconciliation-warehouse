@@ -241,3 +241,24 @@ python -m recon.verify_bundle signed.zip \
 The verifier checks the independent pin against both the enclosed decision and its trusted registry of recorded approvals. It verifies the exact signed book and each delivery, rebuilds the close in a temporary DuckDB database, and compares the receipt order, contributing runs, financial fingerprint and balanced revision. The result reports historical approval separately from today's simulated issuer-key status. Both published versions cover the same EUR close. See the [original-key result](evidence/portable-audit-signed.json), [rotated-key result](evidence/portable-audit-rotated.json) and [precommitted protocol](docs/PORTABLE-AUDIT.md).
 
 Version 1 accepts stored ZIPs up to 64 MiB, with up to 32 MiB per delivery. Decision and statement JSON are limited to 1 MiB each, and the detached signature to 1 KiB. The input is read-only. Allow writable temporary space for the DuckDB database, its journal, a delivery and the ingestion snapshot, and ensure `TMPDIR` has room for them. The original-key fixture used approximately 27.4 MiB of temporary files at the largest 10 ms sample on the local host. The ZIP limit does not cap reconstructed DuckDB table size, and sampling can miss peaks. Export stages and verifies its own ZIP before atomically replacing its destination, so it also needs room for the ZIP on the destination filesystem. Each of the two historical decisions in the synthetic registry has its own checkpoint. This workflow demonstrates transfer and replay using the same reconciliation rules; it cannot establish an external processor's identity, signing time or present authorization.
+
+### Verify that an approval batch is complete
+
+A batch index identifies the exact archived decisions an auditor expects. This fixture contains the original and rotated signing-key versions for **one Mesa EUR close at revision 2**. The ZIP keeps each decision, signed book and signature, and stores the two shared deliveries once under their SHA-256 digests. Both decisions still undergo a full financial replay.
+
+After generating the original-key ZIP above, export the rotated version. Then pack and verify the pair with the index pin from the [frozen protocol](docs/BATCH-APPROVALS.md):
+
+```sh
+python -m recon.export_bundle out/rotated.zip --decision evidence/rotated-book-replay.json \
+  --statement evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+  --manifest base out/base.parquet --manifest late out/late.parquet
+pin=15a6798b61a754ea1d80eed8c622005d6cce3f14e97cc54bc5d20963b4ac1488
+python -m recon.batch_bundle pack out/batch.zip --index evidence/approval-batch-index.json \
+  --index-sha256 "$pin" out/signed.zip out/rotated.zip
+python -m recon.batch_bundle verify out/batch.zip --index-sha256 "$pin" > out/complete-approval-batch.json
+cmp evidence/complete-approval-batch.json out/complete-approval-batch.json
+```
+
+Send the ZIP to the auditor and deliver the expected index digest separately. The auditor first checks the exact decision set, then verifies every decision and its ordered deliveries with the standalone replay logic. A valid individual approval cannot substitute for another indexed approval. On this fixture the two standalone ZIPs totaled 1,748,899 bytes. The batch occupied 877,617 bytes, a reduction of 871,282 bytes (49.82%). The four delivery references correspond to 103,002 unique delivered rows. [Batch results](evidence/complete-approval-batch.json).
+
+The stored ZIP limit is 128 MiB for a batch, 64 MiB for a standalone decision and 32 MiB for an individual delivery. Auditing needs temporary space for one reconstructed single ZIP and the DuckDB replay described above. Limits apply to transferred inputs; DuckDB working storage depends on the data. A valid pin establishes completeness only for the decisions listed by the trusted index publisher. This synthetic example uses two recorded decision checkpoints and does not measure transport compression or production settlement throughput.
