@@ -287,3 +287,26 @@ cmp evidence/two-close-controls.json out/two-close-controls.json
 The [audit](evidence/two-close-batch.json) verifies two distinct close revisions using 103,002 shared delivery rows. Deposits total €70,770.73 across 1,668 canonical events. The [conflict control](evidence/two-close-controls.json) changes two captures by +1 and −1 minor unit. Its alternative approval passes single-bundle verification under a test-only trust registry. Combining two different financial fingerprints for the same batch, processor, currency and revision fails, even though event counts and deposits agree. Multiple attestations for an identical financial state remain valid.
 
 The synthetic key signs the processor statement. Warehouse approval metadata and the decision checkpoints come from the lab. An independently supplied batch pin binds the expected decisions. A trusted reviewer still determines which approvals should be registered.
+
+### Audit EUR and USD in one batch
+
+Index version 2 requires an expected deposit total in minor units for each currency represented in a batch. The auditor reconstructs every indexed decision. It counts each distinct close once, compares its computed currency totals with the independently pinned claims, and rejects missing, mislabeled or scalar amounts. Multiple issuer attestations of the same economic revision contribute one deposit. A claim with two revisions of the same economic scope is ambiguous and fails verification. Version 1 indexes retain their historical replay format.
+
+| Currency | Synthetic closes | Attestations | Distinct canonical events | Deposit |
+| --- | ---: | ---: | ---: | ---: |
+| EUR | 2 | 3 | 1,668 | €70,770.73 |
+| USD | 1 | 1 | 834 | $33,601.35 |
+
+The USD fixture uses its own pinned Orbit test key and detached signature. The deposit and financial state were independently derived from the seed-173 journal before approval. Both currencies share the original two delivery files. After preparing the standard demo:
+
+```sh
+python -m recon.mixed_currency_drill out > out/mixed-currency-oracle.json
+cmp evidence/mixed-currency-oracle.json out/mixed-currency-oracle.json
+python -m recon.batch_bundle verify out/mixed-currency-batch.zip \
+  --index-sha256 2b1450b732a119cced7fe785b4ee417b2501ca34db052074ee7d18cd8515d323 > out/mixed-currency-batch.json
+cmp evidence/mixed-currency-batch.json out/mixed-currency-batch.json
+PYTHONPATH=. python tests/mixed_currency_controls.py out/mixed-currency-batch.zip > out/mixed-currency-controls.json
+cmp evidence/mixed-currency-controls.json out/mixed-currency-controls.json
+```
+
+The [frozen protocol](docs/MIXED-CURRENCY.md), [financial oracle](evidence/mixed-currency-oracle.json) and [offline audit](evidence/mixed-currency-batch.json) distinguish issuer attestations, economic revisions and physical delivery files. [Negative controls](evidence/mixed-currency-controls.json) also pin each deliberately incorrect index by its own hash to check the arithmetic and units. All settlement amounts are synthetic. No FX conversion is performed.

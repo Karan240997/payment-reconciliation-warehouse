@@ -1,0 +1,36 @@
+{
+  "key": [
+    "orbit-USD-02",
+    "orbit",
+    "USD"
+  ],
+  "revision": 2,
+  "verified_runs": [
+    {
+      "run": "base",
+      "sha256": "1057407f7ec078d8172b97a2604e4c44dfdcf30d5c786ac64921236b261d4ef3",
+      "receipt_order": 1
+    },
+    {
+      "run": "late",
+      "sha256": "8de51150836247be2d95f734065f830a5238e7a4c203897483069842de915313",
+      "receipt_order": 2
+    }
+  ],
+  "trigger_run": "late",
+  "signed_state_sha": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+  "statement": {
+    "sha256": "8246a76b3422fbcfa0ee3c74cea56bd54aa8aea20a78821ea1be3aadabf914ab",
+    "expected_issuer": "orbit",
+    "verified_public_key": "10688df2105451991f6e09df430e6fbcc822c5091b33935542a59b681297c21a",
+    "entries": 1,
+    "deposit_minor": 3360135,
+    "status": "contract_match"
+  },
+  "revision_runs": [
+    "base",
+    "late"
+  ],
+  "status": "verified",
+  "replayed_state_sha": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049"
+}

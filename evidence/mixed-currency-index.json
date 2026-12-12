@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "checkpoints": [
+    "171a3e9f0093b738c3cffecab52d3ecd5bdbf9bc2a7c75fe7667ae7fa3059a37",
+    "2bdfc4eda848aa1ab6d7b7c1d6a30e90d4b15fa4331fa6ad4ffa37c1e668cf83",
+    "604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04",
+    "b6fb05b802da85519b077cbc78c82707a399f3b31c577c546957353ab0296b1e"
+  ],
+  "deposits_minor_by_currency": {
+    "EUR": 7077073,
+    "USD": 3360135
+  }
+}

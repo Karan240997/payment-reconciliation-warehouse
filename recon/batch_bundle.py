@@ -26,18 +26,44 @@ def read_json(payload):
     return json.loads(payload.decode("utf-8"), object_pairs_hook=unique_fields)
 
 
-def validate_index(raw, expected):
+def checked_index(raw, expected):
     index = read_json(raw)
     if checkpoint_sha256(index) != expected:
         raise ValueError("batch_checkpoint_mismatch")
-    if (not isinstance(index, dict) or set(index) != {"checkpoints", "version"}
-            or type(index["version"]) is not int or index["version"] != 1):
+    if not isinstance(index, dict) or type(index.get("version")) is not int or index["version"] not in (1, 2):
+        raise ValueError("invalid_batch_index")
+    expected_fields = {"checkpoints", "version"}
+    if index["version"] == 2:
+        expected_fields.add("deposits_minor_by_currency")
+        claim = index.get("deposits_minor_by_currency")
+        if (not isinstance(claim, dict) or not claim or not set(claim).issubset({"EUR", "USD"})
+                or any(type(amount) is not int for amount in claim.values())):
+            raise ValueError("invalid_currency_totals")
+    if set(index) != expected_fields:
         raise ValueError("invalid_batch_index")
     pins = index["checkpoints"]
     if (not isinstance(pins, list) or not pins or any(not isinstance(pin, str) for pin in pins)
             or pins != sorted(set(pins)) or not set(pins).issubset(ARCHIVED_DECISIONS)):
         raise ValueError("invalid_batch_index")
-    return pins
+    return index
+
+
+def validate_index(raw, expected):
+    return checked_index(raw, expected)["checkpoints"]
+
+
+def check_currency_totals(closes, claim):
+    totals = {}
+    seen_scopes = set()
+    for (key, revision), (_, deposit) in closes.items():
+        if key in seen_scopes:
+            raise ValueError("ambiguous_close_revisions")
+        seen_scopes.add(key)
+        currency = key[2]
+        totals[currency] = totals.get(currency, 0) + deposit
+    if totals != claim:
+        raise ValueError("currency_totals_mismatch")
+    return dict(sorted(totals.items()))
 
 
 def bounded_member(archive, member, limit):
@@ -137,7 +163,8 @@ def verify_batch(path, expected):
     with ZipFile(path) as batch, TemporaryDirectory() as scratch:
         members = check_archive(batch, BATCH_FORMAT)
         bounded_member(batch, INDEX, MAX_INDEX_BYTES)
-        pins = validate_index(batch.read(INDEX), expected)
+        index = checked_index(batch.read(INDEX), expected)
+        pins = index["checkpoints"]
         records = []
         required = {INDEX}
         for pin in pins:
@@ -169,9 +196,12 @@ def verify_batch(path, expected):
                 raise ValueError("conflicting_close_revision")
             for receipt, source in zip(record["verified_runs"], result["deliveries"], strict=True):
                 deliveries[receipt["sha256"]] = source["rows"]
-        return {"status": "verified_historical_batch", "index_sha256": expected, "approvals": len(pins),
+        report = {"status": "verified_historical_batch", "index_sha256": expected, "approvals": len(pins),
                 "distinct_close_revisions": len(closes), "delivery_references": sum(len(d["deliveries"]) for d in decisions),
                 "stored_deliveries": len(deliveries), "unique_delivery_rows": sum(deliveries.values()), "decisions": decisions}
+        if index["version"] == 2:
+            report["deposits_minor_by_currency"] = check_currency_totals(closes, index["deposits_minor_by_currency"])
+        return report
 
 
 def main():

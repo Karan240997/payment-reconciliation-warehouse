@@ -10,6 +10,8 @@ REVOKED_KEYS = frozenset({
 # Canonical report SHA-256 mapped to the policy in effect when the approval was recorded.
 # Neither the statement nor an argument to the CLI can supply a checkpoint.
 ARCHIVED_DECISIONS = {
+    # Orbit USD batch 02 under policy 2 (docs/MIXED-CURRENCY.md).
+    "171a3e9f0093b738c3cffecab52d3ecd5bdbf9bc2a7c75fe7667ae7fa3059a37": 2,
     # Batch 02: independently checked active-key approval under policy 2 (docs/TWO-CLOSES.md).
     "2bdfc4eda848aa1ab6d7b7c1d6a30e90d4b15fa4331fa6ad4ffa37c1e668cf83": 2,
     "604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04": 1,
