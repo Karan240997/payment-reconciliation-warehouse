@@ -209,7 +209,7 @@ The archived version 1 and rotated version 2 books both cover the same approved 
 
 ### Reproduce an approval after issuer key revocation
 
-Synthetic policy revision 2 revokes the original Mesa public key. Current use of that key returns `statement_key_revoked` and exits 1 before loading the manifests. The replacement key remains active. For audit use, `--historical-decision` verifies the signature, selected deposit and journal, then compares the reconstructed approval with checkpoints from [the pre-incident commit](https://github.com/Karan240997/payment-reconciliation-warehouse/tree/042752967dd258328fdf8a450c112dadd74ce938/evidence). Checkpoints bind the book and key, the selected close revision, ordered source manifests and financial fingerprint. A successful audit returns `verified_historical`, the former policy revision and the current key status. The two pinned decisions cover Mesa EUR batch 01. An unrecorded sibling approval fails even when signed bytes and financial records agree.
+Synthetic policy revision 2 revokes the original Mesa public key. Current use of that key returns `statement_key_revoked` and exits 1 before loading the manifests. The replacement key remains active. For audit use, `--historical-decision` verifies the signature, selected deposit and journal, then compares the reconstructed approval with checkpoints from [the pre-incident commit](https://github.com/Karan240997/payment-reconciliation-warehouse/tree/042752967dd258328fdf8a450c112dadd74ce938/evidence). Checkpoints bind the book and key, the selected close revision, ordered source manifests and financial fingerprint. A successful audit returns `verified_historical`, the former policy revision and the current key status. The two policy-1 decisions cover Mesa EUR batch 01. Batch 02 has a separately recorded policy-2 approval under the active key; an unrecorded old-key sibling still fails historical verification.
 
 After preparing `out/signed.duckdb` as above, reproduce the pass/fail controls and collect local CLI timings:
 
@@ -240,7 +240,7 @@ python -m recon.verify_bundle signed.zip \
 
 The verifier checks the independent pin against both the enclosed decision and its trusted registry of recorded approvals. It verifies the exact signed book and each delivery, rebuilds the close in a temporary DuckDB database, and compares the receipt order, contributing runs, financial fingerprint and balanced revision. The result reports historical approval separately from today's simulated issuer-key status. Both published versions cover the same EUR close. See the [original-key result](evidence/portable-audit-signed.json), [rotated-key result](evidence/portable-audit-rotated.json) and [precommitted protocol](docs/PORTABLE-AUDIT.md).
 
-Version 1 accepts stored ZIPs up to 64 MiB, with up to 32 MiB per delivery. Decision and statement JSON are limited to 1 MiB each, and the detached signature to 1 KiB. The input is read-only. Allow writable temporary space for the DuckDB database, its journal, a delivery and the ingestion snapshot, and ensure `TMPDIR` has room for them. The original-key fixture used approximately 27.4 MiB of temporary files at the largest 10 ms sample on the local host. The ZIP limit does not cap reconstructed DuckDB table size, and sampling can miss peaks. Export stages and verifies its own ZIP before atomically replacing its destination, so it also needs room for the ZIP on the destination filesystem. Each of the two historical decisions in the synthetic registry has its own checkpoint. This workflow demonstrates transfer and replay using the same reconciliation rules; it cannot establish an external processor's identity, signing time or present authorization.
+Version 1 accepts stored ZIPs up to 64 MiB, with up to 32 MiB per delivery. Decision and statement JSON are limited to 1 MiB each, and the detached signature to 1 KiB. The input is read-only. Allow writable temporary space for the DuckDB database, its journal, a delivery and the ingestion snapshot, and ensure `TMPDIR` has room for them. The original-key fixture used approximately 27.4 MiB of temporary files at the largest 10 ms sample on the local host. The ZIP limit does not cap reconstructed DuckDB table size, and sampling can miss peaks. Export stages and verifies its own ZIP before atomically replacing its destination, so it also needs room for the ZIP on the destination filesystem. Each historical decision in the synthetic registry has its own checkpoint. This workflow demonstrates transfer and replay using the same reconciliation rules; it cannot establish an external processor's identity, signing time or present authorization.
 
 ### Verify that an approval batch is complete
 
@@ -262,3 +262,28 @@ cmp evidence/complete-approval-batch.json out/complete-approval-batch.json
 Send the ZIP to the auditor and deliver the expected index digest separately. The auditor first checks the exact decision set, then verifies every decision and its ordered deliveries with the standalone replay logic. A valid individual approval cannot substitute for another indexed approval. On this fixture the two standalone ZIPs totaled 1,748,899 bytes. The batch occupied 877,617 bytes, a reduction of 871,282 bytes (49.82%). The four delivery references correspond to 103,002 unique delivered rows. [Batch results](evidence/complete-approval-batch.json).
 
 The stored ZIP limit is 128 MiB for a batch, 64 MiB for a standalone decision and 32 MiB for an individual delivery. Auditing needs temporary space for one reconstructed single ZIP and the DuckDB replay described above. Limits apply to transferred inputs; DuckDB working storage depends on the data. A valid pin establishes completeness only for the decisions listed by the trusted index publisher. This synthetic example uses two recorded decision checkpoints and does not measure transport compression or production settlement throughput.
+
+### Audit two different settlement closes
+
+The distinct-close fixture covers Mesa EUR batches 01 and 02 at revision 2. Their event IDs are disjoint. A Python oracle independently totals the seed generator's journal and serializes the winning events to reconstruct each financial fingerprint. The signed book already contains both deposits. Before signing off batch 02, the drill compares its balanced warehouse revision against the independent fingerprint and verifies the active signing key and deposit. The [protocol](docs/TWO-CLOSES.md) pins the expected approval and batch digest before warehouse execution.
+
+| EUR close | Canonical events | Captures | Refunds | Fees | Net deposit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mesa 01 | 834 | €49,735.47 | €16,125.37 | €88.39 | €33,521.71 |
+| Mesa 02 | 834 | €52,398.19 | €15,066.28 | €82.89 | €37,249.02 |
+
+After preparing the standard `out` demo, run:
+
+```sh
+python -m recon.distinct_close_drill out > out/two-close-oracle.json
+cmp evidence/two-close-oracle.json out/two-close-oracle.json
+python -m recon.batch_bundle verify out/two-close-batch.zip \
+  --index-sha256 1d6bb1e1ec20db8ab71f60fb4507a8a3dfb342c898d39f77f9315bbc38f47513 > out/two-close-batch.json
+cmp evidence/two-close-batch.json out/two-close-batch.json
+PYTHONPATH=. python tests/two_close_conflict_drill.py out > out/two-close-controls.json
+cmp evidence/two-close-controls.json out/two-close-controls.json
+```
+
+The [audit](evidence/two-close-batch.json) verifies two distinct close revisions using 103,002 shared delivery rows. Deposits total €70,770.73 across 1,668 canonical events. The [conflict control](evidence/two-close-controls.json) changes two captures by +1 and −1 minor unit. Its alternative approval passes single-bundle verification under a test-only trust registry. Combining two different financial fingerprints for the same batch, processor, currency and revision fails, even though event counts and deposits agree. Multiple attestations for an identical financial state remain valid.
+
+The synthetic key signs the processor statement. Warehouse approval metadata and the decision checkpoints come from the lab. An independently supplied batch pin binds the expected decisions. A trusted reviewer still determines which approvals should be registered.
