@@ -41,6 +41,37 @@ def close_oracle(rows):
             "state_sha256": hashlib.sha256(state.encode()).hexdigest()}
 
 
+def approve_oracle_close(folder, key, oracle, record, book, version, manifests):
+    verified = check_signed_statement(*book, key, oracle["deposit_minor"], expected_version=version)
+    if (verified != record["statement"] or current_policy(verified)["key_status"] != "active"
+            or oracle["state_sha256"] != record["signed_state_sha"]):
+        raise ValueError("oracle_or_statement_disagrees")
+    with TemporaryDirectory() as scratch:
+        database = Path(scratch) / "review.duckdb"
+        copyfile(folder / "primary.duckdb", database)
+        before = timeline(database, *key)[-1]
+        if (before["state_sha"], before["status"], before["variance"], before["revision"]) != (
+                oracle["state_sha256"], "balanced", 0, 2):
+            raise ValueError("close_not_ready")
+        reviewer, reason = "synthetic-finance-review", "Signed deposit and independent journal oracle agree"
+        if not sign_off(database, *key, 2, reviewer, reason):
+            raise ValueError("expected_new_signoff")
+        after = timeline(database, *key)[-1]
+        if (after["action"], after["revision"], after["state_sha"], after["reviewer"], after["reason"]) != (
+                "sign_off", 2, before["state_sha"], reviewer, reason):
+            raise ValueError("approval_history_mismatch")
+        current = replay(database, key, 2, manifests, signed_statement=book, expected_statement_version=version)
+        # The canonical archive format excludes the separately reported current policy.
+        if current.pop("current_policy", None) != {"revision": 2, "key_status": "active"} or current != record:
+            raise ValueError("approval_checkpoint_mismatch")
+        historical = replay(database, key, 2, manifests, signed_statement=book,
+                            expected_statement_version=version, historical_decision=True)
+        if historical["status"] != "verified_historical" or historical["historical_policy_revision"] != 2:
+            raise ValueError("historical_replay_failed")
+    return {"checkpoint_sha256": checkpoint_sha256(current), "policy_revision": 2,
+            "revision": after["revision"], "reviewer": after["reviewer"], "reason": after["reason"]}
+
+
 def drill(folder):
     _, _, _, winners, _ = fixture()
     summaries = {}
@@ -61,36 +92,14 @@ def drill(folder):
         summaries[key[0]] = oracle
 
     manifests = {name: folder / f"{name}.parquet" for name in ("base", "late")}
-    with TemporaryDirectory() as scratch:
-        database = Path(scratch) / "review.duckdb"
-        copyfile(folder / "primary.duckdb", database)
-        before = timeline(database, *SECOND)[-1]
-        if (before["state_sha"], before["status"], before["variance"], before["revision"]) != (
-                summaries[SECOND[0]]["state_sha256"], "balanced", 0, 2):
-            raise ValueError("second_close_not_ready")
-        reviewer, reason = "synthetic-finance-review", "Signed deposit and independent journal oracle agree"
-        if not sign_off(database, *SECOND, 2, reviewer, reason):
-            raise ValueError("expected_new_signoff")
-        after = timeline(database, *SECOND)[-1]
-        if (after["action"], after["revision"], after["state_sha"], after["reviewer"], after["reason"]) != (
-                "sign_off", 2, before["state_sha"], reviewer, reason):
-            raise ValueError("approval_history_mismatch")
-        current = replay(database, SECOND, 2, manifests, signed_statement=BOOK, expected_statement_version=2)
-        # The canonical archive format excludes the separately reported current policy.
-        if current.pop("current_policy", None) != {"revision": 2, "key_status": "active"} or current != records[1]:
-            raise ValueError("second_approval_checkpoint_mismatch")
-        historical = replay(database, SECOND, 2, manifests, signed_statement=BOOK,
-                            expected_statement_version=2, historical_decision=True)
-        if historical["status"] != "verified_historical" or historical["historical_policy_revision"] != 2:
-            raise ValueError("second_historical_replay_failed")
+    approval = approve_oracle_close(folder, SECOND, summaries[SECOND[0]], records[1], BOOK, 2, manifests)
     for decision, output in [("rotated-book-replay.json", "first-close.zip"), ("second-close-replay.json", "second-close.zip")]:
         export_bundle(folder / output, EVIDENCE / decision, *BOOK, manifests)
     pack(folder / "two-close-batch.zip", EVIDENCE / "two-close-index.json", INDEX_PIN,
          [folder / "first-close.zip", folder / "second-close.zip"])
     return {"close_oracles": summaries, "unique_canonical_events": len(previous_ids),
             "combined_deposit_eur_minor": sum(x["deposit_minor"] for x in summaries.values()),
-            "second_approval": {"checkpoint_sha256": checkpoint_sha256(current), "policy_revision": 2,
-                                "revision": after["revision"], "reviewer": after["reviewer"], "reason": after["reason"]},
+            "second_approval": approval,
             "batch_index_sha256": INDEX_PIN}
 
 

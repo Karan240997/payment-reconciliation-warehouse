@@ -9,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 SCOPE_FIELDS = ("batch", "processor", "currency")
 # Each inclusive start version selects a pinned test key until the next rotation.
 TEST_ISSUER_KEYS = {
+    "orbit": ((1, "10688df2105451991f6e09df430e6fbcc822c5091b33935542a59b681297c21a"),),
     "mesa": (
         (1, "6984a9384b110fc60a4031ef7f408194d6c9c93508e5e435acb071d21945f14d"),
         (2, "6b8d5d7d7a0c2ad94b3281a0dbfd0fa070b452e8981485f8a5ee4b1460fd20fc"),

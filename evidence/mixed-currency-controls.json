@@ -1,0 +1,18 @@
+{
+  "scalar_sum": {
+    "original_pin": "batch_checkpoint_mismatch",
+    "own_pin": "invalid_currency_totals"
+  },
+  "combined_as_eur": {
+    "original_pin": "batch_checkpoint_mismatch",
+    "own_pin": "currency_totals_mismatch"
+  },
+  "swapped_currency_labels": {
+    "original_pin": "batch_checkpoint_mismatch",
+    "own_pin": "currency_totals_mismatch"
+  },
+  "duplicate_attestation_overcount": {
+    "original_pin": "batch_checkpoint_mismatch",
+    "own_pin": "currency_totals_mismatch"
+  }
+}

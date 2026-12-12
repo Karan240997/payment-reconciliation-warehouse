@@ -1,0 +1,75 @@
+{
+  "close_oracles": {
+    "mesa-EUR-01": {
+      "events": 834,
+      "by_kind": {
+        "capture": {
+          "events": 494,
+          "minor_units": 4973547
+        },
+        "refund": {
+          "events": 165,
+          "minor_units": 1612537
+        },
+        "fee": {
+          "events": 175,
+          "minor_units": 8839
+        }
+      },
+      "deposit_minor": 3352171,
+      "state_sha256": "178bcac9a3fcd2a29d81c71ccc31a2a776da3eb770292ea4ba21f26ab9694345"
+    },
+    "mesa-EUR-02": {
+      "events": 834,
+      "by_kind": {
+        "capture": {
+          "events": 517,
+          "minor_units": 5239819
+        },
+        "refund": {
+          "events": 154,
+          "minor_units": 1506628
+        },
+        "fee": {
+          "events": 163,
+          "minor_units": 8289
+        }
+      },
+      "deposit_minor": 3724902,
+      "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1"
+    },
+    "orbit-USD-02": {
+      "events": 834,
+      "by_kind": {
+        "capture": {
+          "events": 503,
+          "minor_units": 5008370
+        },
+        "refund": {
+          "events": 166,
+          "minor_units": 1639943
+        },
+        "fee": {
+          "events": 165,
+          "minor_units": 8292
+        }
+      },
+      "deposit_minor": 3360135,
+      "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049"
+    }
+  },
+  "disjoint_canonical_events": 2502,
+  "attestations": 4,
+  "deposits_minor_by_currency": {
+    "EUR": 7077073,
+    "USD": 3360135
+  },
+  "usd_approval": {
+    "checkpoint_sha256": "171a3e9f0093b738c3cffecab52d3ecd5bdbf9bc2a7c75fe7667ae7fa3059a37",
+    "policy_revision": 2,
+    "revision": 2,
+    "reviewer": "synthetic-finance-review",
+    "reason": "Signed deposit and independent journal oracle agree"
+  },
+  "batch_index_sha256": "2b1450b732a119cced7fe785b4ee417b2501ca34db052074ee7d18cd8515d323"
+}
