@@ -152,7 +152,7 @@ def verify_batch(path, expected):
         if required != members:
             raise ValueError("batch_members_mismatch")
 
-        decisions, deliveries, closes = [], {}, set()
+        decisions, deliveries, closes = [], {}, {}
         for pin, record, mapping in records:
             single = Path(scratch) / "approval.zip"
             with ZipFile(single, "w") as rebuilt:
@@ -163,7 +163,10 @@ def verify_batch(path, expected):
                     copy_entry(batch, member, rebuilt, slot)
             result = verify_bundle(single, pin)
             decisions.append(result)
-            closes.add((tuple(result["key"]), result["revision"]))
+            scope = (tuple(result["key"]), result["revision"])
+            financial_state = (result["state_sha256"], result["deposit_minor"])
+            if closes.setdefault(scope, financial_state) != financial_state:
+                raise ValueError("conflicting_close_revision")
             for receipt, source in zip(record["verified_runs"], result["deliveries"], strict=True):
                 deliveries[receipt["sha256"]] = source["rows"]
         return {"status": "verified_historical_batch", "index_sha256": expected, "approvals": len(pins),

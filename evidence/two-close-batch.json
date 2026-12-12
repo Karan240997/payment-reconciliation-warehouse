@@ -1,0 +1,67 @@
+{
+  "status": "verified_historical_batch",
+  "index_sha256": "1d6bb1e1ec20db8ab71f60fb4507a8a3dfb342c898d39f77f9315bbc38f47513",
+  "approvals": 2,
+  "distinct_close_revisions": 2,
+  "delivery_references": 4,
+  "stored_deliveries": 2,
+  "unique_delivery_rows": 103002,
+  "decisions": [
+    {
+      "status": "verified_historical",
+      "checkpoint_sha256": "2bdfc4eda848aa1ab6d7b7c1d6a30e90d4b15fa4331fa6ad4ffa37c1e668cf83",
+      "key": [
+        "mesa-EUR-02",
+        "mesa",
+        "EUR"
+      ],
+      "revision": 2,
+      "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+      "deposit_minor": 3724902,
+      "canonical_events_in_close": 834,
+      "deliveries": [
+        {
+          "run": "base",
+          "rows": 100000
+        },
+        {
+          "run": "late",
+          "rows": 3002
+        }
+      ],
+      "historical_policy_revision": 2,
+      "current_policy": {
+        "revision": 2,
+        "key_status": "active"
+      }
+    },
+    {
+      "status": "verified_historical",
+      "checkpoint_sha256": "b6fb05b802da85519b077cbc78c82707a399f3b31c577c546957353ab0296b1e",
+      "key": [
+        "mesa-EUR-01",
+        "mesa",
+        "EUR"
+      ],
+      "revision": 2,
+      "state_sha256": "178bcac9a3fcd2a29d81c71ccc31a2a776da3eb770292ea4ba21f26ab9694345",
+      "deposit_minor": 3352171,
+      "canonical_events_in_close": 834,
+      "deliveries": [
+        {
+          "run": "base",
+          "rows": 100000
+        },
+        {
+          "run": "late",
+          "rows": 3002
+        }
+      ],
+      "historical_policy_revision": 1,
+      "current_policy": {
+        "revision": 2,
+        "key_status": "active"
+      }
+    }
+  ]
+}

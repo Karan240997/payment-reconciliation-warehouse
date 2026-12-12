@@ -7,9 +7,11 @@ REVOKED_KEYS = frozenset({
     ("mesa", "6984a9384b110fc60a4031ef7f408194d6c9c93508e5e435acb071d21945f14d"),
 })
 
-# SHA-256 of canonical JSON from the two policy-1 reports published at 0427529.
+# Canonical report SHA-256 mapped to the policy in effect when the approval was recorded.
 # Neither the statement nor an argument to the CLI can supply a checkpoint.
 ARCHIVED_DECISIONS = {
+    # Batch 02: independently checked active-key approval under policy 2 (docs/TWO-CLOSES.md).
+    "2bdfc4eda848aa1ab6d7b7c1d6a30e90d4b15fa4331fa6ad4ffa37c1e668cf83": 2,
     "604b330e6aa29f2bdc1e5f0930fd342d9b24db4d11661debf281826c5d965f04": 1,
     "b6fb05b802da85519b077cbc78c82707a399f3b31c577c546957353ab0296b1e": 1,
 }

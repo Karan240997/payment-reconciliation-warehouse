@@ -47,6 +47,16 @@ jobs:
           python -m recon.batch_bundle pack ci-run/approval-batch.zip --index evidence/approval-batch-index.json \
             --index-sha256 15a6798b61a754ea1d80eed8c622005d6cce3f14e97cc54bc5d20963b4ac1488 \
             ci-run/signed.zip ci-run/rotated.zip
+      - name: Reconcile two disjoint closes and exercise the equal-net conflict
+        run: |
+          python -m recon.distinct_close_drill ci-run > ci-run/two-close-oracle.json
+          cmp evidence/two-close-oracle.json ci-run/two-close-oracle.json
+          PYTHONPATH=. python tests/two_close_conflict_drill.py ci-run > ci-run/two-close-controls.json
+          cmp evidence/two-close-controls.json ci-run/two-close-controls.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: two-distinct-closes
+          path: ci-run/two-close-batch.zip
       - uses: actions/upload-artifact@v4
         with:
           name: complete-approval-batch
@@ -64,6 +74,8 @@ jobs:
         with:
           name: local-reconciliation-evidence
           path: |
+            ci-run/two-close-oracle.json
+            ci-run/two-close-controls.json
             ci-run/issuer-revocation.json
             ci-run/issuer-revocation-seconds.json
             ci-run/statement-replay.json
@@ -115,3 +127,22 @@ jobs:
           python -m recon.batch_bundle verify audit-input/approval-batch.zip \
             --index-sha256 15a6798b61a754ea1d80eed8c622005d6cce3f14e97cc54bc5d20963b4ac1488 > audit-input/report.json
           cmp evidence/complete-approval-batch.json audit-input/report.json
+  two-close-auditor:
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: two-distinct-closes
+          path: audit-input
+      - name: Verify two distinct economic closes against the precommitted index
+        run: |
+          python -m recon.batch_bundle verify audit-input/two-close-batch.zip \
+            --index-sha256 1d6bb1e1ec20db8ab71f60fb4507a8a3dfb342c898d39f77f9315bbc38f47513 > audit-input/report.json
+          cmp evidence/two-close-batch.json audit-input/report.json

@@ -1,0 +1,24 @@
+{
+  "two_close_membership_control": "batch_decision_set_mismatch",
+  "same_revision_conflict": "conflicting_close_revision",
+  "individually_verified_inputs": 2,
+  "scope": [
+    "mesa-EUR-02",
+    "mesa",
+    "EUR"
+  ],
+  "revision": 2,
+  "deposit_minor_in_each": 3724902,
+  "canonical_events_in_each": 834,
+  "offset_capture_ids": [
+    "evt-000011",
+    "evt-000131"
+  ],
+  "offsets_minor": [
+    1,
+    -1
+  ],
+  "original_state_sha": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+  "alternative_state_sha": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+  "alternative_in_shipped_registry": false
+}
