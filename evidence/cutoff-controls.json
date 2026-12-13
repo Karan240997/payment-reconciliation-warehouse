@@ -1,0 +1,6 @@
+{
+  "changed_cutoff": "report_request_pin_mismatch",
+  "missing_reopen_manifest": "financial_replay_failed: source_not_supplied",
+  "wrong_signing_key": "financial_replay_failed: statement_signature_invalid",
+  "changed_approval_clock": "reporting_history_pin_mismatch"
+}

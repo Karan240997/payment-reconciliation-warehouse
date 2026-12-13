@@ -1,0 +1,345 @@
+{
+  "request_sha256": "67a4f3400d8b0e3c3c6c6af40a8b2d79d635ffb44efa3214bf584fb74b9b1271",
+  "history_sha256": "5f8725d5bdb6888fb241c044fb61d263188a3f234171814c31bf0bd3cddae627",
+  "approvals_replayed": 3,
+  "reports": [
+    {
+      "cutoff": "2025-12-31T23:59:59.999999Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "eligibility": "not_yet_recorded"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "eligibility": "not_yet_recorded"
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:00:00.000000Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 1,
+          "state_sha256": "8cf026df131d94f5891768a4b454c02d4a6a25a780a99ff76ca1088add01a909",
+          "eligibility": "unsigned",
+          "close_status": "variance",
+          "variance": 35
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 1,
+          "state_sha256": "64b2c7e579e9c75effe02c757c2ce19c9bcb8bc5f865913f2c1ed5c4be5f4dcf",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:01:00.000000Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 2,
+          "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:02:00.000000Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 2,
+          "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+          "eligibility": "approved",
+          "deposit_minor": 3724902,
+          "proof_sha256": "f4ecb4e0d9c068b0455a03447acc9c75b80224be308496262b5ac51193bec0e4"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:03:00.000000Z",
+      "status": "complete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 2,
+          "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+          "eligibility": "approved",
+          "deposit_minor": 3724902,
+          "proof_sha256": "f4ecb4e0d9c068b0455a03447acc9c75b80224be308496262b5ac51193bec0e4"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "cutoff": "2026-01-01T00:03:59.999999Z",
+      "status": "complete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 2,
+          "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1",
+          "eligibility": "approved",
+          "deposit_minor": 3724902,
+          "proof_sha256": "f4ecb4e0d9c068b0455a03447acc9c75b80224be308496262b5ac51193bec0e4"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "cutoff": "2026-01-01T00:04:00.000000Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:04:59.999999Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+          "eligibility": "unsigned",
+          "close_status": "balanced",
+          "variance": 0
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ]
+    },
+    {
+      "cutoff": "2026-01-01T00:05:00.000000Z",
+      "status": "complete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+          "eligibility": "approved",
+          "deposit_minor": 3724902,
+          "proof_sha256": "c433958bd3a14e30c2a33fb60eed40fd0b8befd0127956cbd35ceb3d4b53110e"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "cutoff": "2026-01-01T00:05:59.999999Z",
+      "status": "complete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+          "eligibility": "approved",
+          "deposit_minor": 3724902,
+          "proof_sha256": "c433958bd3a14e30c2a33fb60eed40fd0b8befd0127956cbd35ceb3d4b53110e"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "cutoff": "2026-01-01T00:06:00.000000Z",
+      "status": "incomplete",
+      "scopes": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 4,
+          "state_sha256": "424df3bb5e86ecc1671afe0163424ccf0a9e28eb056783bb5687e9bb66ccbff3",
+          "eligibility": "unsigned",
+          "close_status": "variance",
+          "variance": 1
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+          "eligibility": "approved",
+          "deposit_minor": 3360135,
+          "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+        }
+      ]
+    }
+  ]
+}

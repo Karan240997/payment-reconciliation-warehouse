@@ -310,3 +310,26 @@ cmp evidence/mixed-currency-controls.json out/mixed-currency-controls.json
 ```
 
 The [frozen protocol](docs/MIXED-CURRENCY.md), [financial oracle](evidence/mixed-currency-oracle.json) and [offline audit](evidence/mixed-currency-batch.json) distinguish issuer attestations, economic revisions and physical delivery files. [Negative controls](evidence/mixed-currency-controls.json) also pin each deliberately incorrect index by its own hash to check the arithmetic and units. All settlement amounts are synthetic. No FX conversion is performed.
+
+### Select approved revisions at a reporting cutoff
+
+The cutoff report uses the recorded UTC time of each close, reopen and sign-off. Its independent request pin covers the scope set, inclusive cutoffs, evidence horizon and scoped history digest. Each eligible approval triggers financial replay against the signed processor book and ordered source files. Unsigned transitions rely on the externally pinned history. A batch can have a balanced but unsigned current revision. In that interval the report identifies the pending scope and withholds batch totals. An older sign-off cannot fill the gap.
+
+In the [seed-173 drill](docs/REPORTING-CUTOFF.md), Mesa EUR revision 2 and revision 3 both match €37,249.02 but have different financial fingerprints. Orbit USD revision 2 matches $33,601.35. Mesa reopens at 00:04 UTC and regains eligibility at 00:05 when its new revision is signed. A later one-cent variance reopens revision 4 and prevents a new sign-off. Across 11 instants, four qualify for complete totals and seven remain incomplete. The verifier replays the three distinct eligible approvals once each per request.
+
+After the standard demo creates `out/base.parquet` and `out/late.parquet`:
+
+```sh
+python -m recon.cutoff_drill out out/cutoff-source.zip
+unzip -oq out/cutoff-source.zip -d out/cutoff
+python -m recon.cutoff_report verify out/cutoff/cutoff.duckdb out/cutoff/request.json \
+  --pin 67a4f3400d8b0e3c3c6c6af40a8b2d79d635ffb44efa3214bf584fb74b9b1271 \
+  --manifest base out/cutoff/base.parquet --manifest late out/cutoff/late.parquet \
+  --manifest offset out/cutoff/offset.parquet --manifest unbalanced out/cutoff/unbalanced.parquet \
+  --book mesa 2 evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+  --book orbit 1 evidence/statements/orbit-usd-book.json evidence/statements/orbit-usd-book.sig > out/cutoff-report.json
+cmp evidence/cutoff-report.json out/cutoff-report.json
+PYTHONPATH=. python tests/cutoff_controls.py out/cutoff
+```
+
+Use `python -m recon.cutoff_report history --help` to inspect another scoped ledger before independently approving a request pin. Equal or backward timestamps within a scope and inconsistent revision/sign-off histories fail verification. The fixture uses a controlled database clock. Completeness depends on the publisher of the history pin, source retention and the integrity of recorded timestamps. Each issuer uses the supplied book version and current test-key policy for the financial replay. [Pinned request](evidence/cutoff-request.json) · [Reports at all boundaries](evidence/cutoff-report.json) · [Rejection controls](evidence/cutoff-controls.json)

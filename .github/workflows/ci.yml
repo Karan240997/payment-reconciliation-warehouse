@@ -59,6 +59,14 @@ jobs:
           cmp evidence/mixed-currency-oracle.json ci-run/mixed-currency-oracle.json
           PYTHONPATH=. python tests/mixed_currency_controls.py ci-run/mixed-currency-batch.zip > ci-run/mixed-currency-controls.json
           cmp evidence/mixed-currency-controls.json ci-run/mixed-currency-controls.json
+      - name: Build and pin the reopened settlement history
+        run: |
+          python -m recon.cutoff_drill ci-run ci-run/cutoff-source.zip > ci-run/cutoff-proof.json
+          cmp evidence/cutoff-proof.json ci-run/cutoff-proof.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reporting-cutoff-source
+          path: ci-run/cutoff-source.zip
       - uses: actions/upload-artifact@v4
         with:
           name: mixed-currency-approvals
@@ -177,3 +185,30 @@ jobs:
           python -m recon.batch_bundle verify audit-input/mixed-currency-batch.zip \
             --index-sha256 2b1450b732a119cced7fe785b4ee417b2501ca34db052074ee7d18cd8515d323 > audit-input/report.json
           cmp evidence/mixed-currency-batch.json audit-input/report.json
+  cutoff-auditor:
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: reporting-cutoff-source
+          path: incoming
+      - name: Verify inclusive cutoff boundaries, financial replays and rejection controls
+        run: |
+          unzip -q incoming/cutoff-source.zip -d audit
+          cmp evidence/cutoff-request.json audit/request.json
+          python -m recon.cutoff_report verify audit/cutoff.duckdb audit/request.json \
+            --pin 67a4f3400d8b0e3c3c6c6af40a8b2d79d635ffb44efa3214bf584fb74b9b1271 \
+            --manifest base audit/base.parquet --manifest late audit/late.parquet \
+            --manifest offset audit/offset.parquet --manifest unbalanced audit/unbalanced.parquet \
+            --book mesa 2 evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+            --book orbit 1 evidence/statements/orbit-usd-book.json evidence/statements/orbit-usd-book.sig > audit/report.json
+          cmp evidence/cutoff-report.json audit/report.json
+          PYTHONPATH=. python tests/cutoff_controls.py audit > audit/controls.json
+          cmp evidence/cutoff-controls.json audit/controls.json
