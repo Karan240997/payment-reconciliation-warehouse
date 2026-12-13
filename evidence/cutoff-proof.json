@@ -1,0 +1,9 @@
+{
+  "request_sha256": "67a4f3400d8b0e3c3c6c6af40a8b2d79d635ffb44efa3214bf584fb74b9b1271",
+  "history_sha256": "5f8725d5bdb6888fb241c044fb61d263188a3f234171814c31bf0bd3cddae627",
+  "scoped_events": 9,
+  "cutoffs": 11,
+  "complete": 4,
+  "incomplete": 7,
+  "replayed_approvals": 3
+}
