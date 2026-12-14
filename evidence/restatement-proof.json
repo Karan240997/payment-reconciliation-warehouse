@@ -1,0 +1,17 @@
+{
+  "parent_sha256": "ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e",
+  "spec_sha256": "4be0f2c27cfec69d3e80a4c505a29fa772106137f84f25a48338495e15e41c1d",
+  "successor_sha256": "161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8",
+  "original_preserved": true,
+  "unsigned_restatement": "publication_withheld",
+  "late_receipts": [
+    {
+      "run": "offset",
+      "sha256": "27c7ba7c7586666f9e1e78352d8977e5e779f9fd84701971928a97f8a4cb997b",
+      "received_at": "2026-01-01T00:04:00.000000Z",
+      "effective_from": "2025-01-03",
+      "effective_through": "2025-01-03",
+      "rows": 2
+    }
+  ]
+}

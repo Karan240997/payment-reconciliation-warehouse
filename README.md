@@ -333,3 +333,26 @@ PYTHONPATH=. python tests/cutoff_controls.py out/cutoff
 ```
 
 Use `python -m recon.cutoff_report history --help` to inspect another scoped ledger before independently approving a request pin. Equal or backward timestamps within a scope and inconsistent revision/sign-off histories fail verification. The fixture uses a controlled database clock. Completeness depends on the publisher of the history pin, source retention and the integrity of recorded timestamps. Each issuer uses the supplied book version and current test-key policy for the financial replay. [Pinned request](evidence/cutoff-request.json) · [Reports at all boundaries](evidence/cutoff-report.json) · [Rejection controls](evidence/cutoff-controls.json)
+
+### Restate a previously published economic period
+
+The original January 2025 publication was issued at the synthetic evidence cutoff 2026-01-01 00:03 UTC. At 00:04 the warehouse received two corrections effective 2025-01-03. Their +1 and −1 EUR minor-unit adjustments changed the Mesa financial fingerprint and reopened the close. Publication resumed when Finance signed revision 3 at 00:05. Both publications show €37,249.02 and $33,601.35. Orbit's USD approval is identical.
+
+The restatement replays the exact original publication on the later warehouse and verifies the new approval separately. It checks the late manifest against the recorded transaction receipt, hashes the actual bytes, and checks the economic dates and scopes of the supplied rows. Its output links the original file's SHA-256 and the independently pinned successor specification. Repeating the same request can reuse an identical existing output. A different publication cannot replace that file.
+
+```sh
+python -m recon demo --output out
+python -m recon.restatement_drill out out/restatement-source.zip
+unzip -oq out/restatement-source.zip -d out/restatement
+cd out/restatement
+# Run from an installed checkout, or set the repository root on PYTHONPATH.
+PYTHONPATH=../.. python -m recon.restatement ledger.duckdb original.json spec.json restated.json \
+  --parent-pin ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e \
+  --spec-pin 4be0f2c27cfec69d3e80a4c505a29fa772106137f84f25a48338495e15e41c1d \
+  --manifest base base.parquet --manifest late late.parquet --manifest offset offset.parquet \
+  --book mesa 2 ../../evidence/statements/mesa-book-v2.json ../../evidence/statements/mesa-book-v2.sig \
+  --book orbit 1 ../../evidence/statements/orbit-usd-book.json ../../evidence/statements/orbit-usd-book.sig
+cmp ../../evidence/restatement-successor.json restated.json
+```
+
+The fixture uses a controlled warehouse receipt clock and synthetic signed processor statements. The economic period names the scopes established in the pinned original. This format accepts late deliveries whose rows all belong to the affected scopes and reporting period. Evidence completeness and the original scope selection depend on the external pins. [Frozen protocol](docs/LATE-RECEIPT.md) · [Original](evidence/restatement-original.json) · [Linked successor](evidence/restatement-successor.json) · [Rejections](evidence/restatement-controls.json)
