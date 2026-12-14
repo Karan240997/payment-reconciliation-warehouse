@@ -1,0 +1,5 @@
+{
+  "swapped_source": "financial_replay_failed: digest_mismatch",
+  "removed_receipt": "late_receipt_set_mismatch",
+  "wrong_receipt_time": "receipt_evidence_mismatch"
+}

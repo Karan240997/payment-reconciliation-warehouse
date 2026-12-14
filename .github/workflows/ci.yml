@@ -63,6 +63,14 @@ jobs:
         run: |
           python -m recon.cutoff_drill ci-run ci-run/cutoff-source.zip > ci-run/cutoff-proof.json
           cmp evidence/cutoff-proof.json ci-run/cutoff-proof.json
+      - name: Publish a synthetic close before applying a late receipt
+        run: |
+          python -m recon.restatement_drill ci-run ci-run/restatement-source.zip > ci-run/restatement-proof.json
+          cmp evidence/restatement-proof.json ci-run/restatement-proof.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: restatement-source
+          path: ci-run/restatement-source.zip
       - uses: actions/upload-artifact@v4
         with:
           name: reporting-cutoff-source
@@ -212,3 +220,30 @@ jobs:
           cmp evidence/cutoff-report.json audit/report.json
           PYTHONPATH=. python tests/cutoff_controls.py audit > audit/controls.json
           cmp evidence/cutoff-controls.json audit/controls.json
+  restatement-auditor:
+    needs: prove
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: restatement-source
+          path: incoming
+      - name: Replay the original and publish the linked restatement
+        run: |
+          unzip -q incoming/restatement-source.zip -d audit
+          python -m recon.restatement audit/ledger.duckdb audit/original.json audit/spec.json audit/restated.json \
+            --parent-pin ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e \
+            --spec-pin 4be0f2c27cfec69d3e80a4c505a29fa772106137f84f25a48338495e15e41c1d \
+            --manifest base audit/base.parquet --manifest late audit/late.parquet --manifest offset audit/offset.parquet \
+            --book mesa 2 evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+            --book orbit 1 evidence/statements/orbit-usd-book.json evidence/statements/orbit-usd-book.sig
+          cmp evidence/restatement-original.json audit/original.json
+          cmp evidence/restatement-successor.json audit/restated.json
+          PYTHONPATH=. python tests/restatement_controls.py audit > audit/controls.json
+          cmp evidence/restatement-controls.json audit/controls.json

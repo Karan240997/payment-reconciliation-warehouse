@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "period": [
+    "2025-01-01",
+    "2025-01-31"
+  ],
+  "request": {
+    "version": 1,
+    "scopes": [
+      [
+        "mesa-EUR-02",
+        "mesa",
+        "EUR"
+      ],
+      [
+        "orbit-USD-02",
+        "orbit",
+        "USD"
+      ]
+    ],
+    "through": "2026-01-01T00:05:00.000000Z",
+    "cutoffs": [
+      "2026-01-01T00:05:00.000000Z"
+    ],
+    "history_sha256": "70568c842c3a3c904e6cb760e6f25e2bb0b03d1f0ad8777f31610ac21286e2a4"
+  },
+  "report": {
+    "request_sha256": "4e3a3fe7ca84a4f7e8b51efd0de794cd05628fb78cd6e6e007b3719e0f4a8838",
+    "history_sha256": "70568c842c3a3c904e6cb760e6f25e2bb0b03d1f0ad8777f31610ac21286e2a4",
+    "approvals_replayed": 2,
+    "reports": [
+      {
+        "cutoff": "2026-01-01T00:05:00.000000Z",
+        "status": "complete",
+        "scopes": [
+          {
+            "key": [
+              "mesa-EUR-02",
+              "mesa",
+              "EUR"
+            ],
+            "revision": 3,
+            "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3",
+            "eligibility": "approved",
+            "deposit_minor": 3724902,
+            "proof_sha256": "c433958bd3a14e30c2a33fb60eed40fd0b8befd0127956cbd35ceb3d4b53110e"
+          },
+          {
+            "key": [
+              "orbit-USD-02",
+              "orbit",
+              "USD"
+            ],
+            "revision": 2,
+            "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049",
+            "eligibility": "approved",
+            "deposit_minor": 3360135,
+            "proof_sha256": "a4b9d8d6fbfdfc17edcb1b3756982dbd8865feaf9833bbdc166fe4b893465a32"
+          }
+        ],
+        "deposits_minor_by_currency": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      }
+    ]
+  },
+  "predecessor_sha256": "ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e",
+  "restatement_request_sha256": "4be0f2c27cfec69d3e80a4c505a29fa772106137f84f25a48338495e15e41c1d",
+  "late_receipts": [
+    {
+      "run": "offset",
+      "sha256": "27c7ba7c7586666f9e1e78352d8977e5e779f9fd84701971928a97f8a4cb997b",
+      "received_at": "2026-01-01T00:04:00.000000Z",
+      "effective_from": "2025-01-03",
+      "effective_through": "2025-01-03",
+      "rows": 2
+    }
+  ]
+}

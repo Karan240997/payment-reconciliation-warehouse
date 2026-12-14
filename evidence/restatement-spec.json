@@ -1,0 +1,32 @@
+{
+  "request": {
+    "version": 1,
+    "scopes": [
+      [
+        "mesa-EUR-02",
+        "mesa",
+        "EUR"
+      ],
+      [
+        "orbit-USD-02",
+        "orbit",
+        "USD"
+      ]
+    ],
+    "through": "2026-01-01T00:05:00.000000Z",
+    "cutoffs": [
+      "2026-01-01T00:05:00.000000Z"
+    ],
+    "history_sha256": "70568c842c3a3c904e6cb760e6f25e2bb0b03d1f0ad8777f31610ac21286e2a4"
+  },
+  "period": [
+    "2025-01-01",
+    "2025-01-31"
+  ],
+  "late_receipts": {
+    "offset": {
+      "sha256": "27c7ba7c7586666f9e1e78352d8977e5e779f9fd84701971928a97f8a4cb997b",
+      "received_at": "2026-01-01T00:04:00.000000Z"
+    }
+  }
+}
