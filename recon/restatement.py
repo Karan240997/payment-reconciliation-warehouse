@@ -44,7 +44,10 @@ def complete_report(database, request, manifests, books):
 
 
 def restate(database, parent_path, parent_pin, spec, spec_pin, manifests, books):
-    raw = parent_path.read_bytes()
+    return restate_bytes(database, parent_path.read_bytes(), parent_pin, spec, spec_pin, manifests, books)
+
+
+def restate_bytes(database, raw, parent_pin, spec, spec_pin, manifests, books):
     if hashlib.sha256(raw).hexdigest() != parent_pin:
         raise ValueError("predecessor_pin_mismatch")
     if checkpoint_sha256(spec) != spec_pin:

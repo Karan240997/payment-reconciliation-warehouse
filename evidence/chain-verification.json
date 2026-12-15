@@ -1,0 +1,102 @@
+{
+  "status": "verified",
+  "head_sha256": "28cd7e620fceafe7dc92314af640e6641f9a4e0377d973a27e8a8b476ac47125",
+  "period": [
+    "2025-01-01",
+    "2025-01-31"
+  ],
+  "links_verified": 2,
+  "publications": [
+    {
+      "sha256": "ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e",
+      "through": "2026-01-01T00:03:00.000000Z",
+      "receipts": [],
+      "revisions": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 2,
+          "state_sha256": "86fb183b94b66ad26c393c9aaebbfb188723e3d3fe74739356c1fc67ab764fc1"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "sha256": "161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8",
+      "through": "2026-01-01T00:05:00.000000Z",
+      "receipts": [
+        "offset"
+      ],
+      "revisions": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "sha256": "28cd7e620fceafe7dc92314af640e6641f9a4e0377d973a27e8a8b476ac47125",
+      "through": "2026-01-01T00:07:00.000000Z",
+      "receipts": [
+        "usd-offset"
+      ],
+      "revisions": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 3,
+          "state_sha256": "4f8d2920ee724a01297e22abfa8278ee75443a9b020133a17e001c13244819cb"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}

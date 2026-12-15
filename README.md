@@ -356,3 +356,26 @@ cmp ../../evidence/restatement-successor.json restated.json
 ```
 
 The fixture uses a controlled warehouse receipt clock and synthetic signed processor statements. The economic period names the scopes established in the pinned original. This format accepts late deliveries whose rows all belong to the affected scopes and reporting period. Evidence completeness and the original scope selection depend on the external pins. [Frozen protocol](docs/LATE-RECEIPT.md) · [Original](evidence/restatement-original.json) · [Linked successor](evidence/restatement-successor.json) · [Rejections](evidence/restatement-controls.json)
+
+### Verify successive restatements
+
+The January 2025 settlement has three publications. Finance signed the original at 00:03 on the synthetic clock, the EUR correction at 00:05, and a separate USD correction at 00:07. The EUR and USD journals changed in different links. Each published report retains its own financial fingerprints and the separate deposits of €37,249.02 and $33,601.35.
+
+Supply the publications oldest first and obtain the expected final SHA-256 independently. The verifier checks the predecessor references in that order, reconstructs each restatement against its own evidence horizon, and compares its exact published bytes. The earlier receipts and signed processor books must remain available.
+
+```sh
+python -m recon demo --output out
+python -m recon.restatement_drill out out/restatement-source.zip
+python -m recon.chain_drill out/restatement-source.zip out/chain.zip
+unzip -oq out/chain.zip -d out/chain
+pin=28cd7e620fceafe7dc92314af640e6641f9a4e0377d973a27e8a8b476ac47125
+python -m recon.restatement_chain out/chain/ledger.duckdb out/chain/original.json out/chain/first.json out/chain/second.json \
+  --head-pin "$pin" --manifest base out/chain/base.parquet --manifest late out/chain/late.parquet \
+  --manifest offset out/chain/offset.parquet --manifest usd-offset out/chain/usd-offset.parquet \
+  --book mesa 2 evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+  --book orbit 1 evidence/statements/orbit-usd-book.json evidence/statements/orbit-usd-book.sig > out/verified.json
+cmp evidence/chain-verification.json out/verified.json
+PYTHONPATH=. python tests/chain_controls.py out/chain "$pin"
+```
+
+A trusted head identifies one publication history. Establishing whether the publisher issued a newer or competing head requires a separate trusted source. [Frozen protocol](docs/RESTATEMENT-CHAIN.md) · [Verified history](evidence/chain-verification.json) · [Omission, reorder and financial controls](evidence/chain-controls.json)
