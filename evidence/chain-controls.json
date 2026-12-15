@@ -1,0 +1,9 @@
+{
+  "missing_intermediate": "broken_predecessor_link",
+  "reordered": "broken_predecessor_link",
+  "repeated": "repeated_publication",
+  "suffix_only": "invalid_publication_layout",
+  "stale_prefix": "chain_head_mismatch",
+  "relinked_omission_under_own_pin": "late_receipt_set_mismatch",
+  "wrong_usd_under_own_pin": "restatement_replay_mismatch"
+}
