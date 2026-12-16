@@ -379,3 +379,27 @@ PYTHONPATH=. python tests/chain_controls.py out/chain "$pin"
 ```
 
 A trusted head identifies one publication history. Establishing whether the publisher issued a newer or competing head requires a separate trusted source. [Frozen protocol](docs/RESTATEMENT-CHAIN.md) · [Verified history](evidence/chain-verification.json) · [Omission, reorder and financial controls](evidence/chain-controls.json)
+
+### Select a competing approved successor
+
+Two publishers can legitimately restate the same original settlement. In this synthetic drill one successor includes the EUR correction approved at 00:05, while its sibling includes both the EUR and USD corrections approved by 00:07. Both have the same deposits but different USD journals. Choosing the later timestamp automatically would substitute one publication for the other.
+
+An auditor needs the SHA-256 of the complete successor inventory and the authorized head SHA-256 from an independent source. The inventory hashes a canonical JSON document containing the version, parent hash and sorted list of successor hashes. The verifier checks every supplied sibling against receipt data, the read-only ledger and signed processor statements before returning the selected publication. File order has no effect. This version covers direct successors of one original report. A publisher outside the pinned inventory requires separate discovery and a new inventory.
+
+After creating and extracting `out/chain.zip` in the previous section, reproduce the two branches and select the EUR-only report:
+
+```sh
+python -m recon.fork_drill out/chain > out/fork-pins.json
+cmp evidence/fork-pins.json out/fork-pins.json
+python -m recon.restatement_fork out/chain/ledger.duckdb out/chain/original.json out/chain/first.json out/chain/combined.json \
+  --set-pin e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db \
+  --head-pin 161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8 \
+  --manifest base out/chain/base.parquet --manifest late out/chain/late.parquet \
+  --manifest offset out/chain/offset.parquet --manifest usd-offset out/chain/usd-offset.parquet \
+  --book mesa 2 evidence/statements/mesa-book-v2.json evidence/statements/mesa-book-v2.sig \
+  --book orbit 1 evidence/statements/orbit-usd-book.json evidence/statements/orbit-usd-book.sig
+PYTHONPATH=. python tests/fork_controls.py out/chain > out/fork-controls.json
+cmp evidence/fork-controls.json out/fork-controls.json
+```
+
+The combined successor hash is `0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc`. Each call returns the selected report's own currency totals. Summing both reports would double count the same settlement.

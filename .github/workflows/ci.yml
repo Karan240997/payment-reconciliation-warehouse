@@ -281,3 +281,9 @@ jobs:
           cmp evidence/chain-verification.json audit/verified.json
           PYTHONPATH=. python tests/chain_controls.py audit "$pin" > audit/controls.json
           cmp evidence/chain-controls.json audit/controls.json
+      - name: Exercise competing approved successors
+        run: |
+          python -m recon.fork_drill audit > audit/fork-pins.json
+          cmp evidence/fork-pins.json audit/fork-pins.json
+          PYTHONPATH=. python tests/fork_controls.py audit > audit/fork-controls.json
+          cmp evidence/fork-controls.json audit/fork-controls.json
