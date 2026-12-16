@@ -1,0 +1,75 @@
+{
+  "decisions": {
+    "eur_only": {
+      "sha256": "161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8",
+      "through": "2026-01-01T00:05:00.000000Z",
+      "receipts": [
+        "offset"
+      ],
+      "revisions": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 2,
+          "state_sha256": "3e47104c31a7ed3477650dbb4cef9ccf9ad27e8b8f37851bfbc4f9b4c53d3049"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    "combined": {
+      "sha256": "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc",
+      "through": "2026-01-01T00:07:00.000000Z",
+      "receipts": [
+        "offset",
+        "usd-offset"
+      ],
+      "revisions": [
+        {
+          "key": [
+            "mesa-EUR-02",
+            "mesa",
+            "EUR"
+          ],
+          "revision": 3,
+          "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+        },
+        {
+          "key": [
+            "orbit-USD-02",
+            "orbit",
+            "USD"
+          ],
+          "revision": 3,
+          "state_sha256": "4f8d2920ee724a01297e22abfa8278ee75443a9b020133a17e001c13244819cb"
+        }
+      ],
+      "deposits_minor_by_currency": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  },
+  "rejections": {
+    "absent_choice": "ambiguous_successor",
+    "unknown_choice": "unknown_successor",
+    "omitted_sibling": "successor_set_mismatch",
+    "duplicate_sibling": "duplicate_successor",
+    "sequential_not_sibling": "broken_predecessor_link",
+    "altered_unselected_sibling": "restatement_replay_mismatch"
+  }
+}

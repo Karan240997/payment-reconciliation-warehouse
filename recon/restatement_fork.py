@@ -1,0 +1,70 @@
+"""Replay competing direct successors to one original publication and select a pinned head."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+import duckdb
+
+from .issuer_policy import checkpoint_sha256
+from .restatement_chain import inspect_bytes, verify_snapshots
+
+
+def inventory_pin(parent_digest, heads):
+    return checkpoint_sha256({"version": 1, "parent_sha256": parent_digest,
+                              "successors": sorted(heads)})
+
+
+def select(database, parent, candidates, set_pin, selected, manifests, books):
+    # The complete inventory commits both the root and its immediate successors.
+    root_raw = parent.read_bytes()
+    root_digest = hashlib.sha256(root_raw).hexdigest()
+    branches = {}
+    for path in candidates:
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest in branches:
+            raise ValueError("duplicate_successor")
+        branches[digest] = raw
+    if inventory_pin(root_digest, branches) != set_pin:
+        raise ValueError("successor_set_mismatch")
+    if len(branches) < 2:
+        raise ValueError("requires_competing_successors")
+    if selected is None:
+        raise ValueError("ambiguous_successor")
+    if selected not in branches:
+        raise ValueError("unknown_successor")
+    heads = {}
+    for digest, raw in sorted(branches.items()):
+        snapshots = inspect_bytes([root_raw, raw], digest)
+        report = verify_snapshots(database, snapshots, digest, manifests, books)
+        heads[digest] = report["publications"][-1]
+    return {"status": "verified", "parent_sha256": root_digest, "successor_set_sha256": set_pin,
+            "verified_heads": list(heads), "selected": heads[selected]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", type=Path)
+    parser.add_argument("parent", type=Path)
+    parser.add_argument("candidates", nargs="+", type=Path)
+    parser.add_argument("--set-pin", required=True)
+    parser.add_argument("--head-pin")
+    parser.add_argument("--manifest", nargs=2, action="append", required=True)
+    parser.add_argument("--book", nargs=4, action="append", required=True)
+    args = parser.parse_args()
+    try:
+        manifests = dict(args.manifest)
+        books = {i: (int(v), path, sig) for i, v, path, sig in args.book}
+        if len(manifests) != len(args.manifest) or len(books) != len(args.book):
+            raise ValueError("duplicate_source_argument")
+        result = select(args.database, args.parent, args.candidates, args.set_pin, args.head_pin, manifests, books)
+    except (ValueError, KeyError, TypeError, OSError, duckdb.Error) as error:
+        print(json.dumps({"status": "rejected", "reason": str(error)}))
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

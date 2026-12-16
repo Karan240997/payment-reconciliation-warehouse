@@ -16,12 +16,13 @@ LINK_FIELDS = ORIGINAL_FIELDS | {"predecessor_sha256", "restatement_request_sha2
 
 
 def inspect_chain(paths, expected_head):
-    if not paths:
-        raise ValueError("empty_chain")
+    return inspect_bytes((path.read_bytes() for path in paths), expected_head)
+
+
+def inspect_bytes(publications, expected_head):
     snapshots = []
     seen = set()
-    for path in paths:
-        raw = path.read_bytes()
+    for raw in publications:
         digest = hashlib.sha256(raw).hexdigest()
         if digest in seen:
             raise ValueError("repeated_publication")
@@ -33,6 +34,8 @@ def inspect_chain(paths, expected_head):
         if snapshots and doc["predecessor_sha256"] != snapshots[-1][0]:
             raise ValueError("broken_predecessor_link")
         snapshots.append((digest, raw, doc))
+    if not snapshots:
+        raise ValueError("empty_chain")
     if snapshots[-1][0] != expected_head:
         raise ValueError("chain_head_mismatch")
     return snapshots
@@ -40,6 +43,10 @@ def inspect_chain(paths, expected_head):
 
 def verify_chain(database, paths, expected_head, manifests, books):
     snapshots = inspect_chain(paths, expected_head)
+    return verify_snapshots(database, snapshots, expected_head, manifests, books)
+
+
+def verify_snapshots(database, snapshots, expected_head, manifests, books):
     original = snapshots[0][2]
     start, end = map(date.fromisoformat, original["period"])
     if start > end or end > utc(original["request"]["through"]).date():
