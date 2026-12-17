@@ -6,6 +6,7 @@ from pathlib import Path
 
 import duckdb
 
+from .authority import eligibility, read_journal
 from .issuer_policy import checkpoint_sha256
 from .restatement_chain import inspect_bytes, verify_snapshots
 
@@ -15,7 +16,7 @@ def inventory_pin(parent_digest, heads):
                               "successors": sorted(heads)})
 
 
-def select(database, parent, candidates, set_pin, selected, manifests, books):
+def select(database, parent, candidates, set_pin, selected, manifests, books, *, authority=None):
     # The complete inventory commits both the root and its immediate successors.
     root_raw = parent.read_bytes()
     root_digest = hashlib.sha256(root_raw).hexdigest()
@@ -39,8 +40,15 @@ def select(database, parent, candidates, set_pin, selected, manifests, books):
         snapshots = inspect_bytes([root_raw, raw], digest)
         report = verify_snapshots(database, snapshots, digest, manifests, books)
         heads[digest] = report["publications"][-1]
-    return {"status": "verified", "parent_sha256": root_digest, "successor_set_sha256": set_pin,
-            "verified_heads": list(heads), "selected": heads[selected]}
+    result = {"status": "verified", "parent_sha256": root_digest, "successor_set_sha256": set_pin,
+              "verified_heads": list(heads), "selected": heads[selected]}
+    if authority is not None:
+        journal, pin, as_of = authority
+        decision = eligibility(journal, pin, set_pin, heads, as_of)
+        if selected not in decision["eligible_heads"]:
+            raise ValueError("head_ineligible_at_cutoff")
+        result["authority"] = decision
+    return result
 
 
 def main():
@@ -50,6 +58,8 @@ def main():
     parser.add_argument("candidates", nargs="+", type=Path)
     parser.add_argument("--set-pin", required=True)
     parser.add_argument("--head-pin")
+    parser.add_argument("--authority", nargs=3, metavar=("JOURNAL", "SHA256", "AS_OF"),
+                        help="require the selected publication to be eligible at this cutoff")
     parser.add_argument("--manifest", nargs=2, action="append", required=True)
     parser.add_argument("--book", nargs=4, action="append", required=True)
     args = parser.parse_args()
@@ -58,7 +68,12 @@ def main():
         books = {i: (int(v), path, sig) for i, v, path, sig in args.book}
         if len(manifests) != len(args.manifest) or len(books) != len(args.book):
             raise ValueError("duplicate_source_argument")
-        result = select(args.database, args.parent, args.candidates, args.set_pin, args.head_pin, manifests, books)
+        authority = None
+        if args.authority:
+            path, pin, as_of = args.authority
+            authority = (read_journal(path), pin, as_of)
+        result = select(args.database, args.parent, args.candidates, args.set_pin, args.head_pin, manifests, books,
+                        authority=authority)
     except (ValueError, KeyError, TypeError, OSError, duckdb.Error) as error:
         print(json.dumps({"status": "rejected", "reason": str(error)}))
         return 1

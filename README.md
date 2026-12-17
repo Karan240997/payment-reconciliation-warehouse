@@ -403,3 +403,25 @@ cmp evidence/fork-controls.json out/fork-controls.json
 ```
 
 The combined successor hash is `0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc`. Each call returns the selected report's own currency totals. Summing both reports would double count the same settlement.
+
+### Replay a withdrawal at a reporting cutoff
+
+A later withdrawal can end a report's eligibility while preserving the original approval and the historical basis for a prior choice. The synthetic selection authority admitted the EUR-only successor at 00:05 UTC, admitted the combined EUR/USD successor at 00:07, and withdrew the EUR-only successor at 00:08. Its journal attests completeness through 00:09.
+
+Use the fork CLI and inputs above with the following additional option to evaluate the selected head one microsecond before withdrawal:
+
+```sh
+--authority evidence/authority-journal.json dfd05f001a0f2e68b8c86f3f567463f0cc626133e5e6bbef5bcc111ec1ae9208 2026-01-01T00:07:59.999999Z
+```
+
+At 00:08:00Z the same head is ineligible and the combined report is still selectable. The authority check validates the entire pinned journal, binds it to the verified successor inventory and applies its decisions in recorded order up to the inclusive cutoff. Each admission requires an already published head. Each withdrawal ends that head's eligibility permanently within this journal. An empty history at a cutoff authorizes no selection. A request past the attested horizon requires a new trusted journal. The caller obtains the decision-log pin independently, as with the inventory and report pins. The original fork CLI invocation continues to verify financial evidence alone.
+
+From the repository root with the two-sibling fixture built in `out/chain`, replay the three end-to-end CLI decisions and compare their evidence:
+
+```sh
+PYTHONPATH=. python tests/authority_drill.py out/chain > out/authority-results.json
+cmp evidence/authority-results.json out/authority-results.json
+python -m unittest discover -s tests -p test_authority.py -v
+```
+
+The [authority journal](evidence/authority-journal.json) records the synthetic decisions. The [replay results](evidence/authority-results.json) show the exact revision, eligible heads, currency amounts and cutoff for each accepted selection.
