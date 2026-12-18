@@ -16,7 +16,7 @@ def inventory_pin(parent_digest, heads):
                               "successors": sorted(heads)})
 
 
-def select(database, parent, candidates, set_pin, selected, manifests, books, *, authority=None):
+def select(database, parent, candidates, set_pin, selected, manifests, books, *, authority=None, previous=None):
     # The complete inventory commits both the root and its immediate successors.
     root_raw = parent.read_bytes()
     root_digest = hashlib.sha256(root_raw).hexdigest()
@@ -42,9 +42,11 @@ def select(database, parent, candidates, set_pin, selected, manifests, books, *,
         heads[digest] = report["publications"][-1]
     result = {"status": "verified", "parent_sha256": root_digest, "successor_set_sha256": set_pin,
               "verified_heads": list(heads), "selected": heads[selected]}
+    if previous is not None and authority is None:
+        raise ValueError("previous_authority_requires_current")
     if authority is not None:
         journal, pin, as_of = authority
-        decision = eligibility(journal, pin, set_pin, heads, as_of)
+        decision = eligibility(journal, pin, set_pin, heads, as_of, previous=previous)
         if selected not in decision["eligible_heads"]:
             raise ValueError("head_ineligible_at_cutoff")
         result["authority"] = decision
@@ -60,6 +62,8 @@ def main():
     parser.add_argument("--head-pin")
     parser.add_argument("--authority", nargs=3, metavar=("JOURNAL", "SHA256", "AS_OF"),
                         help="require the selected publication to be eligible at this cutoff")
+    parser.add_argument("--previous-authority", nargs=2, metavar=("JOURNAL", "SHA256"),
+                        help="verify that the current journal extends this pinned predecessor")
     parser.add_argument("--manifest", nargs=2, action="append", required=True)
     parser.add_argument("--book", nargs=4, action="append", required=True)
     args = parser.parse_args()
@@ -72,8 +76,12 @@ def main():
         if args.authority:
             path, pin, as_of = args.authority
             authority = (read_journal(path), pin, as_of)
+        previous = None
+        if args.previous_authority:
+            path, pin = args.previous_authority
+            previous = (read_journal(path), pin)
         result = select(args.database, args.parent, args.candidates, args.set_pin, args.head_pin, manifests, books,
-                        authority=authority)
+                        authority=authority, previous=previous)
     except (ValueError, KeyError, TypeError, OSError, duckdb.Error) as error:
         print(json.dumps({"status": "rejected", "reason": str(error)}))
         return 1

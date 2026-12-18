@@ -425,3 +425,19 @@ python -m unittest discover -s tests -p test_authority.py -v
 ```
 
 The [authority journal](evidence/authority-journal.json) records the synthetic decisions. The [replay results](evidence/authority-results.json) show the exact revision, eligible heads, currency amounts and cutoff for each accepted selection.
+
+### Extend the authority journal
+
+Finance may need to reproduce a decision after the previous journal's coverage ends. The extended fixture covers 00:12 UTC. It retains all three prior decisions and adds the withdrawal of the combined report at 00:11. Pin both journals independently and pass these options to the competing-successor command above with the combined head:
+
+```sh
+--authority evidence/authority-extension.json 6d2fc8222a241786e36f4ee55e803cb1e3703947bcd0b8cf5b4130c3bff3055e 2026-01-01T00:10:59.999999Z \
+--previous-authority evidence/authority-journal.json dfd05f001a0f2e68b8c86f3f567463f0cc626133e5e6bbef5bcc111ec1ae9208
+```
+
+Both snapshots must validate against the same verified publication inventory. The new horizon must advance, the original ordered decisions must match exactly, and every added decision must fall strictly after the prior completeness horizon. A later snapshot can also attest to a period with zero new decisions. Both digests come from a trusted caller. A successful comparison proves continuity between the supplied snapshots. Discovery of the latest authoritative snapshot remains external.
+
+```sh
+PYTHONPATH=. python tests/authority_drill.py out/chain --extend > out/authority-extension-results.json
+cmp evidence/authority-extension-results.json out/authority-extension-results.json
+```

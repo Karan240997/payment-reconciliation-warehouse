@@ -308,3 +308,5 @@ jobs:
           cmp evidence/fork-pins.json audit/fork-pins.json
           PYTHONPATH=. python tests/authority_drill.py audit > audit/authority-results.json
           cmp evidence/authority-results.json audit/authority-results.json
+          PYTHONPATH=. python tests/authority_drill.py audit --extend > audit/authority-extension-results.json
+          cmp evidence/authority-extension-results.json audit/authority-extension-results.json
