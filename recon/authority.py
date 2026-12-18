@@ -11,7 +11,7 @@ def read_journal(path):
     return json.loads(Path(path).read_bytes(), object_pairs_hook=unique_fields)
 
 
-def eligibility(journal, pin, inventory, publications, as_of):
+def eligibility(journal, pin, inventory, publications, as_of, *, previous=None):
     if checkpoint_sha256(journal) != pin:
         raise ValueError("authority_pin_mismatch")
     if (not isinstance(journal, dict) or set(journal) != {"version", "inventory", "through", "decisions"}
@@ -48,5 +48,21 @@ def eligibility(journal, pin, inventory, publications, as_of):
         if at <= cutoff:
             applied = seq
             eligible = sorted(active)
-    return {"authority_sha256": pin, "as_of": stamp(cutoff), "complete_through": stamp(horizon),
+    continuity = {}
+    if previous is not None:
+        prior, prior_pin = previous
+        # Validate the independently pinned predecessor including every decision.
+        prior_result = eligibility(prior, prior_pin, inventory, publications, prior["through"])
+        prior_horizon = utc(prior_result["complete_through"])
+        if horizon <= prior_horizon:
+            raise ValueError("authority_horizon_not_extended")
+        prefix_length = prior_result["applied_revision"]
+        if journal["decisions"][:prefix_length] != prior["decisions"]:
+            raise ValueError("authority_history_changed")
+        suffix = journal["decisions"][prefix_length:]
+        if suffix and utc(suffix[0]["recorded_at"]) <= prior_horizon:
+            raise ValueError("authority_backdated_extension")
+        continuity = {"previous_authority_sha256": prior_pin, "previous_complete_through": stamp(prior_horizon),
+                      "preserved_revisions": prefix_length, "appended_revisions": len(suffix)}
+    return {**continuity, "authority_sha256": pin, "as_of": stamp(cutoff), "complete_through": stamp(horizon),
             "applied_revision": applied, "eligible_heads": eligible}

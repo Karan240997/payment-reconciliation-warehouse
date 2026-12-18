@@ -1,0 +1,126 @@
+[
+  {
+    "head": "combined",
+    "as_of": "2026-01-01T00:09:00Z",
+    "result": {
+      "status": "verified",
+      "parent_sha256": "ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e",
+      "successor_set_sha256": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+      "verified_heads": [
+        "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc",
+        "161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8"
+      ],
+      "selected": {
+        "sha256": "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc",
+        "through": "2026-01-01T00:07:00.000000Z",
+        "receipts": [
+          "offset",
+          "usd-offset"
+        ],
+        "revisions": [
+          {
+            "key": [
+              "mesa-EUR-02",
+              "mesa",
+              "EUR"
+            ],
+            "revision": 3,
+            "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+          },
+          {
+            "key": [
+              "orbit-USD-02",
+              "orbit",
+              "USD"
+            ],
+            "revision": 3,
+            "state_sha256": "4f8d2920ee724a01297e22abfa8278ee75443a9b020133a17e001c13244819cb"
+          }
+        ],
+        "deposits_minor_by_currency": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      },
+      "authority": {
+        "previous_authority_sha256": "dfd05f001a0f2e68b8c86f3f567463f0cc626133e5e6bbef5bcc111ec1ae9208",
+        "previous_complete_through": "2026-01-01T00:09:00.000000Z",
+        "preserved_revisions": 3,
+        "appended_revisions": 1,
+        "authority_sha256": "6d2fc8222a241786e36f4ee55e803cb1e3703947bcd0b8cf5b4130c3bff3055e",
+        "as_of": "2026-01-01T00:09:00.000000Z",
+        "complete_through": "2026-01-01T00:12:00.000000Z",
+        "applied_revision": 3,
+        "eligible_heads": [
+          "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc"
+        ]
+      }
+    }
+  },
+  {
+    "head": "combined",
+    "as_of": "2026-01-01T00:10:59.999999Z",
+    "result": {
+      "status": "verified",
+      "parent_sha256": "ad9dca7ae11392db96ce7aa5555510f2fe2d71b6397e132b67dfd557b7ceb55e",
+      "successor_set_sha256": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+      "verified_heads": [
+        "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc",
+        "161be893d4bf276a9180abfbc62021ca3d3d82802b13a9f5869750e3537ac9d8"
+      ],
+      "selected": {
+        "sha256": "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc",
+        "through": "2026-01-01T00:07:00.000000Z",
+        "receipts": [
+          "offset",
+          "usd-offset"
+        ],
+        "revisions": [
+          {
+            "key": [
+              "mesa-EUR-02",
+              "mesa",
+              "EUR"
+            ],
+            "revision": 3,
+            "state_sha256": "18a06337a714f2353096e1a6b7d96bbc5a77efecf83835900487df21055e42d3"
+          },
+          {
+            "key": [
+              "orbit-USD-02",
+              "orbit",
+              "USD"
+            ],
+            "revision": 3,
+            "state_sha256": "4f8d2920ee724a01297e22abfa8278ee75443a9b020133a17e001c13244819cb"
+          }
+        ],
+        "deposits_minor_by_currency": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      },
+      "authority": {
+        "previous_authority_sha256": "dfd05f001a0f2e68b8c86f3f567463f0cc626133e5e6bbef5bcc111ec1ae9208",
+        "previous_complete_through": "2026-01-01T00:09:00.000000Z",
+        "preserved_revisions": 3,
+        "appended_revisions": 1,
+        "authority_sha256": "6d2fc8222a241786e36f4ee55e803cb1e3703947bcd0b8cf5b4130c3bff3055e",
+        "as_of": "2026-01-01T00:10:59.999999Z",
+        "complete_through": "2026-01-01T00:12:00.000000Z",
+        "applied_revision": 3,
+        "eligible_heads": [
+          "0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc"
+        ]
+      }
+    }
+  },
+  {
+    "head": "combined",
+    "as_of": "2026-01-01T00:11:00Z",
+    "result": {
+      "status": "rejected",
+      "reason": "head_ineligible_at_cutoff"
+    }
+  }
+]
