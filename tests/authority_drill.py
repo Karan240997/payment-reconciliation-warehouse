@@ -4,14 +4,17 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
+from recon.authority import read_journal
+from recon.authority_store import publish
 from recon.distinct_close_drill import EVIDENCE
 from recon.fork_drill import sources
 
 PIN = "dfd05f001a0f2e68b8c86f3f567463f0cc626133e5e6bbef5bcc111ec1ae9208"
 
 
-def run(folder, extend=False):
+def run(folder, extend=False, registry=None):
     pins = json.loads((EVIDENCE / "fork-pins.json").read_bytes())
     base = [sys.executable, "-m", "recon.restatement_fork", folder / "ledger.duckdb", folder / "original.json",
             folder / "first.json", folder / "combined.json", "--set-pin", pins["inventory"]]
@@ -29,17 +32,24 @@ def run(folder, extend=False):
     journal = EVIDENCE / "authority-journal.json"
     pin = PIN
     if extend:
-        base.extend(["--previous-authority", journal, PIN])
+        if registry is None:
+            base.extend(["--previous-authority", journal, PIN])
         journal = EVIDENCE / "authority-extension.json"
         pin = "6d2fc8222a241786e36f4ee55e803cb1e3703947bcd0b8cf5b4130c3bff3055e"
         cases = [("combined", "2026-01-01T00:09:00Z", ["combined"], 3),
                  ("combined", "2026-01-01T00:10:59.999999Z", ["combined"], 3),
                  ("combined", "2026-01-01T00:11:00Z", [], 4)]
+    if registry is not None:
+        controls = read_journal(EVIDENCE / "fork-controls.json")
+        heads = {head["sha256"]: head for head in controls["decisions"].values()}
+        publish(registry, pins["inventory"], heads, read_journal(EVIDENCE / "authority-journal.json"), PIN)
+        publish(registry, pins["inventory"], heads, read_journal(journal), pin, expected=PIN)
     for head, at, eligible, revision in cases:
-        result = subprocess.run([*base, "--head-pin", pins[head], "--authority", journal, pin, at], capture_output=True, text=True)
+        source = ["--stored-authority", registry, at] if registry else ["--authority", journal, pin, at]
+        result = subprocess.run([*base, "--head-pin", pins[head], *source], capture_output=True, text=True)
         report = json.loads(result.stdout)
         if eligible:
-            if extend and (report["authority"]["preserved_revisions"], report["authority"]["appended_revisions"]) != (3, 1):
+            if extend and registry is None and (report["authority"]["preserved_revisions"], report["authority"]["appended_revisions"]) != (3, 1):
                 raise AssertionError(report)
             if (result.returncode or report["selected"]["sha256"] != pins[head]
                     or report["authority"]["applied_revision"] != revision
@@ -56,5 +66,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--extend", action="store_true")
+    parser.add_argument("--registry", action="store_true", help="publish both snapshots to a disposable registry")
     args = parser.parse_args()
-    print(json.dumps(run(args.folder, extend=args.extend), indent=2))
+    with TemporaryDirectory() as temp:
+        db = Path(temp) / "authority.db" if args.registry else None
+        print(json.dumps(run(args.folder, extend=args.extend or args.registry, registry=db), indent=2))

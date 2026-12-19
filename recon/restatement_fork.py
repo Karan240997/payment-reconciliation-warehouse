@@ -2,11 +2,13 @@
 import argparse
 import hashlib
 import json
+import sqlite3
 from pathlib import Path
 
 import duckdb
 
 from .authority import eligibility, read_journal
+from .authority_store import current
 from .issuer_policy import checkpoint_sha256
 from .restatement_chain import inspect_bytes, verify_snapshots
 
@@ -60,7 +62,10 @@ def main():
     parser.add_argument("candidates", nargs="+", type=Path)
     parser.add_argument("--set-pin", required=True)
     parser.add_argument("--head-pin")
-    parser.add_argument("--authority", nargs=3, metavar=("JOURNAL", "SHA256", "AS_OF"),
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--stored-authority", nargs=2, metavar=("DATABASE", "AS_OF"),
+                        help="read the committed authority for this verified inventory")
+    source.add_argument("--authority", nargs=3, metavar=("JOURNAL", "SHA256", "AS_OF"),
                         help="require the selected publication to be eligible at this cutoff")
     parser.add_argument("--previous-authority", nargs=2, metavar=("JOURNAL", "SHA256"),
                         help="verify that the current journal extends this pinned predecessor")
@@ -76,13 +81,16 @@ def main():
         if args.authority:
             path, pin, as_of = args.authority
             authority = (read_journal(path), pin, as_of)
+        if args.stored_authority:
+            path, as_of = args.stored_authority
+            authority = (*current(path, args.set_pin), as_of)
         previous = None
         if args.previous_authority:
             path, pin = args.previous_authority
             previous = (read_journal(path), pin)
         result = select(args.database, args.parent, args.candidates, args.set_pin, args.head_pin, manifests, books,
                         authority=authority, previous=previous)
-    except (ValueError, KeyError, TypeError, OSError, duckdb.Error) as error:
+    except (ValueError, KeyError, TypeError, OSError, duckdb.Error, sqlite3.Error) as error:
         print(json.dumps({"status": "rejected", "reason": str(error)}))
         return 1
     print(json.dumps(result, indent=2))
