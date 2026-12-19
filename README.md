@@ -441,3 +441,37 @@ Both snapshots must validate against the same verified publication inventory. Th
 PYTHONPATH=. python tests/authority_drill.py out/chain --extend > out/authority-extension-results.json
 cmp evidence/authority-extension-results.json out/authority-extension-results.json
 ```
+
+### Publish and read the current journal
+
+A single-host SQLite registry keeps the latest independently approved journal for
+each inventory. From a trusted publisher, initialize the registry with
+`recon.authority_store.publish(db_path, inventory_pin, verified_heads, journal, journal_pin)`.
+To advance it, pass the preceding pin as `expected=previous_pin`. The head map
+is keyed by verified publication digest and includes each publication's
+`through` timestamp. Both initialization and advancement validate the pinned
+document. Advancement also checks the prior history and completeness horizon.
+The write transaction serializes contenders. A retry of the current parent and
+child returns `replayed`. A stale parent fails. The registry keeps one current
+row per inventory; preserve historical evidence separately.
+
+Use `--stored-authority out/authority.sqlite 2026-01-01T00:11:00Z` with the
+competing-successor command to select against the observed committed journal.
+The reader captures one journal at lookup and rechecks its pin and eligibility
+against the verified inventory. A later publication can advance the head during
+financial replay. This design assumes trusted local storage and approved
+publisher input. Process termination tests measure SQLite transaction recovery.
+Machine power loss and replication remain outside this demonstration.
+
+```sh
+python -m unittest discover -s tests -p test_authority_store.py -v
+PYTHONPATH=. python tests/test_authority_store.py
+```
+
+The second command races two, four and eight independent writer processes on
+separate synthetic fixtures and prints winner counts, stale writes and elapsed
+wall time including process startup. [Local observations](evidence/authority-publish.json)
+
+After building the two-successor fixture above, run
+`PYTHONPATH=. python tests/authority_drill.py out/chain --registry` to initialize
+the registry, advance it once and replay the three financial selection cutoffs.
