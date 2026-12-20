@@ -1,0 +1,20 @@
+[
+  {
+    "inventories": 1,
+    "prior_receipt": "25894d6301dab458d15ca6c13f46c3ae6ad0371415e9c93f5a6fd2c0f3a286ad",
+    "current_receipt": "29316dc4d24d455345649f9274dd0bde270df82e575b74cba353ffc873508947",
+    "snapshot_bytes": 943,
+    "restored_heads": 1,
+    "stale_rejected": true,
+    "restore_ms": 0.607
+  },
+  {
+    "inventories": 128,
+    "prior_receipt": "aa579e47a695ae94d6b7c80b1990a797e6f8f5fe2f7c06d105f55cc3d11dde67",
+    "current_receipt": "975bac62196640cbfef9aa84596d3c152be9b783c3b8df9ed6f59a1a66a2ffd2",
+    "snapshot_bytes": 91494,
+    "restored_heads": 128,
+    "stale_rejected": true,
+    "restore_ms": 2.592
+  }
+]

@@ -7,6 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from recon.authority import read_journal
+from recon.authority_restore import receipt, restore, snapshot
 from recon.authority_store import publish
 from recon.distinct_close_drill import EVIDENCE
 from recon.fork_drill import sources
@@ -44,6 +45,11 @@ def run(folder, extend=False, registry=None):
         heads = {head["sha256"]: head for head in controls["decisions"].values()}
         publish(registry, pins["inventory"], heads, read_journal(EVIDENCE / "authority-journal.json"), PIN)
         publish(registry, pins["inventory"], heads, read_journal(journal), pin, expected=PIN)
+        expected_receipt = receipt(registry)
+        backup = registry.with_suffix(".json")
+        snapshot(registry, backup)
+        registry = registry.with_suffix(".recovered.db")
+        restore(backup, expected_receipt, registry)
     for head, at, eligible, revision in cases:
         source = ["--stored-authority", registry, at] if registry else ["--authority", journal, pin, at]
         result = subprocess.run([*base, "--head-pin", pins[head], *source], capture_output=True, text=True)
