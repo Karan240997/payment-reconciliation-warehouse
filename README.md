@@ -475,3 +475,33 @@ wall time including process startup. [Local observations](evidence/authority-pub
 After building the two-successor fixture above, run
 `PYTHONPATH=. python tests/authority_drill.py out/chain --registry` to initialize
 the registry, advance it once and replay the three financial selection cutoffs.
+
+### Recover the authority registry against an external receipt
+
+Record the receipt of the published registry in an independent trusted location.
+It covers every inventory and its current parent and journal pins. A single
+ordered SQLite query captures the committed rows for a logical JSON snapshot.
+An intervening publication can make a snapshot and receipt disagree. Obtain a
+matching snapshot at the intended recovery point before proceeding.
+
+```sh
+python -m recon.authority_restore receipt out/authority.sqlite
+python -m recon.authority_restore snapshot out/authority.sqlite out/registry-snapshot.json
+python -m recon.authority_restore restore out/registry-snapshot.json "$EXPECTED_RECEIPT" out/recovered.sqlite
+PYTHONPATH=. python tests/test_authority_restore.py
+```
+
+Set `EXPECTED_RECEIPT` from the independently retained receipt for the desired
+recovery point. Restoration rebuilds the registry in a private staging
+directory, checks each journal against its pin, and checks the whole database
+against the supplied receipt. Only then does it atomically install the recovered
+database at an unused path. Use the recovered database with `--stored-authority`.
+
+The [predeclared drill](docs/registry-restore-protocol.md) generates synthetic
+inventories from the committed authority fixtures. It verifies every restored
+head and advances the recovered registry. [Local results](evidence/authority-restore.json)
+include the receipts, snapshot sizes and one timing per size. This workflow
+loads all snapshot rows into memory, assumes trusted local storage with hard-link
+support, and depends on an independent source for the latest authorized receipt.
+It covers the authority registry only. Restore the financial ledger and
+publication inputs separately.
