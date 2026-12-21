@@ -1,0 +1,107 @@
+"""Pair a two-successor settlement input bundle with a separately retained registry receipt."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+
+import duckdb
+
+from . import authority_restore
+from .authority_store import current
+from .restatement_fork import inventory_pin, select
+
+RUNS = ("base", "late", "offset", "usd-offset")
+BOOKS = {"mesa": (2, "mesa-book-v2"), "orbit": (1, "orbit-usd-book")}
+PUBLICATIONS = ("original.json", "first.json", "combined.json")
+DATA = ("ledger.duckdb", *PUBLICATIONS, *(f"{name}.parquet" for name in RUNS))
+STATEMENTS = tuple(stem + ext for _, stem in BOOKS.values() for ext in (".json", ".sig"))
+MEMBERS = (*DATA, *STATEMENTS, "registry.json")
+
+
+def digest(stream):
+    hash_ = sha256()
+    while block := stream.read(1 << 20):
+        hash_.update(block)
+    return hash_.hexdigest()
+
+
+def capture(folder, statements, registry, destination):
+    """Capture offline financial files; retain the returned receipt outside the backup."""
+    if (folder / "ledger.duckdb.wal").exists():
+        raise ValueError("ledger_requires_checkpoint")
+    with TemporaryDirectory(dir=destination.parent) as tmp:
+        work = Path(tmp)
+        registry_pin = authority_restore.receipt(registry)
+        authority_restore.snapshot(registry, work / "registry.json")
+        checked = work / "checked.sqlite"
+        authority_restore.restore(work / "registry.json", registry_pin, checked)
+        documents = [(folder / name).read_bytes() for name in PUBLICATIONS]
+        parent, *heads = [sha256(raw).hexdigest() for raw in documents]
+        inventory = inventory_pin(parent, heads)
+        current(checked, inventory)
+        archive = work / "financial.zip"
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED) as z:
+            for name in DATA:
+                z.write(folder / name, name)
+            for name in STATEMENTS:
+                z.write(statements / name, name)
+            z.write(work / "registry.json", "registry.json")
+        with archive.open("rb") as source:
+            archive_pin = digest(source)
+        os.link(archive, destination)
+    return dict(version=1, inventory=inventory, registry=registry_pin, archive=archive_pin)
+
+
+def replay(archive, receipt, head, as_of):
+    if receipt.get("version") != 1:
+        raise ValueError("unknown_recovery_point")
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        with archive.open("rb") as source:
+            if digest(source) != receipt["archive"]:
+                raise ValueError("recovery_archive_mismatch")
+            source.seek(0)
+            with ZipFile(source) as z:
+                if sorted(z.namelist()) != sorted(MEMBERS):
+                    raise ValueError("recovery_inventory_mismatch")
+                for name in MEMBERS:
+                    with z.open(name) as member, (folder / name).open("xb") as dest:
+                        shutil.copyfileobj(member, dest)
+        registry = folder / "verified.sqlite"
+        authority_restore.restore(folder / "registry.json", receipt["registry"], registry)
+        inventory = receipt["inventory"]
+        journal, pin = current(registry, inventory)
+        parent, *candidates = [folder / name for name in PUBLICATIONS]
+        books = {issuer: (v, folder / (stem + ".json"), folder / (stem + ".sig"))
+                 for issuer, (v, stem) in BOOKS.items()}
+        manifests = {name: folder / (name + ".parquet") for name in RUNS}
+        return select(folder / "ledger.duckdb", parent, candidates, inventory, head,
+                      manifests, books, authority=(journal, pin, as_of))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    save = commands.add_parser("capture")
+    for arg in ("folder", "statements", "registry", "archive"):
+        save.add_argument(arg, type=Path)
+    load = commands.add_parser("replay")
+    load.add_argument("archive", type=Path)
+    load.add_argument("receipt", type=Path)
+    load.add_argument("head")
+    load.add_argument("as_of")
+    args = parser.parse_args()
+    try:
+        if args.command == "capture":
+            result = capture(args.folder, args.statements, args.registry, args.archive)
+        else:
+            result = replay(args.archive, json.loads(args.receipt.read_bytes()), args.head, args.as_of)
+    except (ValueError, KeyError, OSError, BadZipFile, sqlite3.Error, duckdb.Error) as error:
+        print(json.dumps({"status": "rejected", "reason": str(error)}))
+        raise SystemExit(1)
+    print(json.dumps(result, indent=2))

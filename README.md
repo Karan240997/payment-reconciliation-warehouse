@@ -505,3 +505,31 @@ loads all snapshot rows into memory, assumes trusted local storage with hard-lin
 support, and depends on an independent source for the latest authorized receipt.
 It covers the authority registry only. Restore the financial ledger and
 publication inputs separately.
+
+### Recover the journal and its financial inputs together
+
+For the two-successor fixture above, quiesce the financial writers, close and
+checkpoint the ledger, and capture the published approval journal and all
+financial dependencies in one backup. The registry stores the latest journal
+for each inventory. The returned receipt binds the exact archive bytes, the
+logical registry state, and the root and successor publication set. Retain this
+receipt separately in trusted storage. The following paths start unused.
+
+```sh
+python -m recon.recovery_point capture out/chain evidence/statements out/authority.sqlite out/point.zip > out/point-receipt.json
+python -m recon.recovery_point replay out/point.zip out/point-receipt.json \
+  0bcf9f06536871630d68f74ca9d878a9c2d49e3c8c563945413d81d71a77b8fc 2026-01-01T00:10:59.999999Z
+PYTHONPATH=. python tests/recovery_point_drill.py out/chain
+```
+
+The drill creates its own registry. Replay validates the archive, stages its
+fixed-name members in a private directory, rebuilds the registry and verifies
+the ledger, manifests, signed books and publication history using those staged
+files. An ineligible selection raises an error. The archive digest can vary
+between builds because it includes ZIP metadata and DuckDB file bytes. A
+matched old receipt and old archive still describe a valid historical recovery
+point. The caller establishes freshness. Capture assumes stable, trusted local
+inputs and a checkpointed ledger. The WAL check detects an outstanding WAL at
+capture start. It does not coordinate live writers. Timings include staging
+and complete financial replay. See the [protocol](docs/coordinated-recovery-protocol.md)
+and [sample output](evidence/coordinated-recovery.json).

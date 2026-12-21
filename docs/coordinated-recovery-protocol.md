@@ -1,0 +1,5 @@
+# Coordinated settlement recovery protocol
+
+Use the published two-successor synthetic fixture. Capture a closed, checkpointed DuckDB database, the original report, both approved successor reports, the four Parquet manifests, and both signed statement books. Pair this fixed file inventory with the authority registry snapshot. Retain a separate recovery-point receipt binding the financial inventory and byte digests to the registry receipt.
+
+Replay in a fresh private directory using only the captured business inputs and the repository's verifier. The combined report must yield EUR 37,249.02 and USD 33,601.35 at 00:10:59.999999Z and be ineligible at exactly 00:11 UTC. Replace one captured manifest with a different valid manifest and attempt recovery under the same receipt. Expect rejection before report selection. Also reject the wrong receipt, a stale registry snapshot and missing files. Record sizes, receipt, actual outcomes and elapsed time for each replay including staging. Fixture generation and capture are outside those timings. These are cooperative, quiescent, local filesystem inputs.

@@ -1,0 +1,70 @@
+"""Verify archive and registry binding before financial selection."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+from recon.authority import read_journal
+from recon.authority_store import current, publish
+from recon.authority_restore import receipt
+from recon.issuer_policy import checkpoint_sha256
+from recon.recovery_point import capture, digest, replay, DATA, STATEMENTS, PUBLICATIONS
+from recon.restatement_fork import inventory_pin
+from hashlib import sha256
+
+EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
+
+
+class PointTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name in (*DATA, *STATEMENTS):
+            (self.root / name).write_text(name)
+        parent, *heads = [sha256(name.encode()).hexdigest() for name in PUBLICATIONS]
+        self.inventory = inventory_pin(parent, heads)
+        doc = read_journal(EVIDENCE / "authority-journal.json")
+        originals = list(dict.fromkeys(e["head"] for e in doc["decisions"]))
+        for e in doc["decisions"]:
+            e["head"] = heads[originals.index(e["head"])]
+        doc["inventory"] = self.inventory
+        verified = {h: {"through": "2026-01-01T00:00:00Z"} for h in heads}
+        self.registry = self.root / "authority.db"
+        publish(self.registry, self.inventory, verified, doc, checkpoint_sha256(doc))
+        self.archive = self.root / "bundle.zip"
+        self.point = capture(self.root, self.root, self.registry, self.archive)
+
+    def test_stale_registry_state_after_quiet_extension(self):
+        doc, previous = current(self.registry, self.inventory)
+        doc["through"] = "2026-01-01T00:13:00Z"
+        verified = {e["head"]: {"through": "2026-01-01T00:00:00Z"} for e in doc["decisions"]}
+        publish(self.registry, self.inventory, verified, doc, checkpoint_sha256(doc), expected=previous)
+        with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):
+            replay(self.archive, dict(self.point, registry=receipt(self.registry)), "", "")
+
+    def test_wrong_registry_and_inventory(self):
+        with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):
+            replay(self.archive, dict(self.point, registry="stale"), "", "")
+        with self.assertRaisesRegex(ValueError, "authority_not_initialized"):
+            replay(self.archive, dict(self.point, inventory="another"), "", "")
+
+    def test_missing_file_and_wrong_bundle(self):
+        changed = self.root / "incomplete.zip"
+        with ZipFile(self.archive) as src, ZipFile(changed, "w") as out:
+            for name in src.namelist():
+                if name != "base.parquet":
+                    out.writestr(name, src.read(name))
+        with self.assertRaisesRegex(ValueError, "recovery_archive_mismatch"):
+            replay(changed, self.point, "", "")
+        with changed.open("rb") as stream:
+            pin = digest(stream)
+        with self.assertRaisesRegex(ValueError, "recovery_inventory_mismatch"):
+            replay(changed, dict(self.point, archive=pin), "", "")
+
+    def test_archive_is_exclusive_and_requires_closed_ledger(self):
+        with self.assertRaises(FileExistsError):
+            capture(self.root, self.root, self.registry, self.archive)
+        (self.root / "ledger.duckdb.wal").touch()
+        with self.assertRaisesRegex(ValueError, "ledger_requires_checkpoint"):
+            capture(self.root, self.root, self.registry, self.root / "new.zip")

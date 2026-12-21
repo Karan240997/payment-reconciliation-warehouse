@@ -1,0 +1,25 @@
+{
+  "point": {
+    "version": 1,
+    "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+    "registry": "c2c059ae7a76a516937d08593e1d22f4f88725edc2c299432119dac8fb5e2e5e",
+    "archive": "403918e789e2791a9d128c8fb94a1eed73d8c89e4494a242334593ba8330951a"
+  },
+  "archive_bytes": 5303403,
+  "replays": [
+    {
+      "at": "2026-01-01T00:10:59.999999Z",
+      "result": {
+        "EUR": 3724902,
+        "USD": 3360135
+      },
+      "replay_ms": 19165.084
+    },
+    {
+      "at": "2026-01-01T00:11:00Z",
+      "result": "head_ineligible_at_cutoff",
+      "replay_ms": 21454.425
+    }
+  ],
+  "substituted_manifest": "recovery_archive_mismatch"
+}
