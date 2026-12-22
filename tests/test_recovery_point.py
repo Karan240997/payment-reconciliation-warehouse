@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
+from recon.store import writer_lock
 from recon.authority import read_journal
 from recon.authority_store import current, publish
 from recon.authority_restore import receipt
@@ -52,6 +53,23 @@ class PointTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requested_boundary_changed"):
             capture_requested(self.root, self.root, self.registry, self.root / "stale.zip", request)
         self.assertFalse((self.root / "stale.zip").exists())
+
+    def test_bounded_acknowledgement_and_capture_retry(self):
+        request = acknowledge(self.root, self.root, self.registry, ledger_wait_ms=0)
+        target = self.root / "retry.zip"
+        with writer_lock(self.root / "ledger.duckdb"):
+            with self.assertRaisesRegex(TimeoutError, "ledger_lock_timeout"):
+                acknowledge(self.root, self.root, self.registry, ledger_wait_ms=0)
+            with self.assertRaisesRegex(TimeoutError, "ledger_lock_timeout"):
+                capture_requested(self.root, self.root, self.registry, target, request, ledger_wait_ms=10)
+            self.assertFalse(target.exists())
+        point = capture_requested(self.root, self.root, self.registry, target, request, ledger_wait_ms=0)
+        self.assertEqual(point["registry"], request["registry"])
+
+    def test_invalid_ledger_wait(self):
+        for value in (-1, True, 1.5):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "ledger_wait_ms_must"):
+                acknowledge(self.root, self.root, self.registry, ledger_wait_ms=value)
 
     def test_wrong_registry_and_inventory(self):
         with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):

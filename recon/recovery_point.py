@@ -33,9 +33,9 @@ def digest(stream):
 
 
 @contextmanager
-def reserved(folder, registry):
+def reserved(folder, registry, ledger_wait_ms=None):
     # Fixed acquisition order: file writers, then authority publishers.
-    with writer_lock(folder / "ledger.duckdb"):
+    with writer_lock(folder / "ledger.duckdb", wait_ms=ledger_wait_ms):
         uri = registry.resolve().as_uri() + "?mode=rw"
         with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -53,13 +53,13 @@ def boundary(folder, statements, registry):
     return dict(version=1, registry=authority_restore.receipt(registry), files=files)
 
 
-def acknowledge(folder, statements, registry):
-    with reserved(folder, registry):
+def acknowledge(folder, statements, registry, *, ledger_wait_ms=None):
+    with reserved(folder, registry, ledger_wait_ms):
         return boundary(folder, statements, registry)
 
 
-def capture_requested(folder, statements, registry, destination, request):
-    with reserved(folder, registry):
+def capture_requested(folder, statements, registry, destination, request, *, ledger_wait_ms=None):
+    with reserved(folder, registry, ledger_wait_ms):
         if boundary(folder, statements, registry) != request:
             raise ValueError("requested_boundary_changed")
         return capture(folder, statements, registry, destination)
@@ -129,6 +129,9 @@ if __name__ == "__main__":
     ack = commands.add_parser("acknowledge")
     for arg in ("folder", "statements", "registry"):
         ack.add_argument(arg, type=Path)
+    for command in (save, ack):
+        command.add_argument("--ledger-wait-ms", type=int,
+                             help="ledger-lock acquisition budget in milliseconds (default: wait indefinitely)")
     load = commands.add_parser("replay")
     load.add_argument("archive", type=Path)
     load.add_argument("receipt", type=Path)
@@ -137,11 +140,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         if args.command == "acknowledge":
-            result = acknowledge(args.folder, args.statements, args.registry)
+            result = acknowledge(args.folder, args.statements, args.registry, ledger_wait_ms=args.ledger_wait_ms)
         elif args.command == "capture" and args.request is not None:
             result = capture_requested(args.folder, args.statements, args.registry, args.archive,
-                                       json.loads(args.request.read_bytes()))
+                                       json.loads(args.request.read_bytes()), ledger_wait_ms=args.ledger_wait_ms)
         elif args.command == "capture":
+            if args.ledger_wait_ms is not None:
+                raise ValueError("ledger_wait_requires_request")
             result = capture(args.folder, args.statements, args.registry, args.archive)
         else:
             result = replay(args.archive, json.loads(args.receipt.read_bytes()), args.head, args.as_of)

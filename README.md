@@ -563,3 +563,15 @@ The [protocol](docs/capture-quiescence-protocol.md) fixes the two interleavings.
 The [local observations](evidence/guarded-capture.json) include two deliberate
 100 ms overlap probes, process startup, synchronization and archive creation in
 the elapsed capture window. That timing is a demonstration of contention.
+
+Pass `--ledger-wait-ms 100` to `acknowledge` or to `capture --request` to
+bound acquisition of the local ledger lock. A zero budget makes one immediate
+attempt. A busy lock yields exit code 1 and JSON reason `ledger_lock_timeout`.
+Retry the same retained request after the writer releases. If the underlying
+financial boundary advanced, capture rejects it with `requested_boundary_changed`.
+Omitting the budget preserves blocking acquisition. SQLite reservation, hashing
+and archive creation run under their existing timing behavior.
+
+Run `PYTHONPATH=. python tests/ledger_wait_drill.py out/chain` against the fork
+fixture to reproduce the [deadline experiment](docs/ledger-lock-deadline.md)
+and compare the [synthetic local measurements](evidence/ledger-lock-deadline.json).
