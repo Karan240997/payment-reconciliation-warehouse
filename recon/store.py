@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from time import monotonic_ns, sleep
 import duckdb
 from .manifest import manifest_snapshot, register_exact_integer
 from .history import approve, capture_sources, prepare_history, read_timeline, record_revisions
@@ -15,11 +16,27 @@ ECONOMIC = FIELDS.replace("ingested_day,", "")
 
 
 @contextmanager
-def writer_lock(database):
+def writer_lock(database, *, wait_ms=None):
+    """Wait indefinitely by default, or poll the cooperative lock for an integer millisecond budget."""
+    if wait_ms is not None and (type(wait_ms) is not int or wait_ms < 0):
+        raise ValueError("ledger_wait_ms_must_be_nonnegative_integer")
     database = Path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     with database.with_suffix(".writer.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        if wait_ms is None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        else:
+            deadline = monotonic_ns() + wait_ms * 1_000_000
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    remaining = deadline - monotonic_ns()
+                    if remaining > 0:
+                        sleep(min(remaining, 10_000_000) / 1_000_000_000)
+                    if monotonic_ns() >= deadline:
+                        raise TimeoutError("ledger_lock_timeout") from None
         yield
 
 

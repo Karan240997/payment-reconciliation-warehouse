@@ -316,3 +316,5 @@ jobs:
         run: PYTHONPATH=. python tests/recovery_point_drill.py audit
       - name: Exercise ledger and registry publishers during requested capture
         run: PYTHONPATH=. python tests/guarded_capture_drill.py audit
+      - name: Bound ledger wait and replay after retry
+        run: PYTHONPATH=. python tests/ledger_wait_drill.py audit
