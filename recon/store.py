@@ -15,11 +15,17 @@ ECONOMIC = FIELDS.replace("ingested_day,", "")
 
 
 @contextmanager
-def serialized(database):
+def writer_lock(database):
     database = Path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     with database.with_suffix(".writer.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+@contextmanager
+def serialized(database):
+    with writer_lock(database):
         con = duckdb.connect(str(database))
         try:
             yield con

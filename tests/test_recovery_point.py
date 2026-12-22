@@ -8,7 +8,7 @@ from recon.authority import read_journal
 from recon.authority_store import current, publish
 from recon.authority_restore import receipt
 from recon.issuer_policy import checkpoint_sha256
-from recon.recovery_point import capture, digest, replay, DATA, STATEMENTS, PUBLICATIONS
+from recon.recovery_point import acknowledge, capture_requested, capture, digest, replay, DATA, STATEMENTS, PUBLICATIONS
 from recon.restatement_fork import inventory_pin
 from hashlib import sha256
 
@@ -42,6 +42,16 @@ class PointTests(unittest.TestCase):
         publish(self.registry, self.inventory, verified, doc, checkpoint_sha256(doc), expected=previous)
         with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):
             replay(self.archive, dict(self.point, registry=receipt(self.registry)), "", "")
+
+    def test_requested_boundary_and_financial_replacement(self):
+        request = acknowledge(self.root, self.root, self.registry)
+        path = self.root / "pinned.zip"
+        point = capture_requested(self.root, self.root, self.registry, path, request)
+        self.assertEqual(point["registry"], request["registry"])
+        (self.root / "base.parquet").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "requested_boundary_changed"):
+            capture_requested(self.root, self.root, self.registry, self.root / "stale.zip", request)
+        self.assertFalse((self.root / "stale.zip").exists())
 
     def test_wrong_registry_and_inventory(self):
         with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):

@@ -1,0 +1,5 @@
+# Capture at an acknowledged writer boundary
+
+Use the existing two-successor financial fixture. Have a trusted operator request an acknowledgment of file bytes and registry state under the warehouse writer lock and a SQLite write reservation. Require the same acknowledgment when publishing the recovery archive. Immutable book and manifest producers must either keep those inputs fixed or participate in the ledger lock.
+
+Exercise both orderings with distinct processes. A ledger writer holds the existing lock while capture starts; capture must wait. An authority publisher advances the journal after acknowledgment and before the reservation; the stale request must produce no archive. An authority publisher attempting to advance during guarded capture must wait for the reservation to end. Restore the successful archive using its receipt and confirm which revision was captured. Record request and archive sizes, elapsed time (including lock wait when applicable), and exact decision outcomes. Also reject a changed financial input. This single-host experiment uses cooperative locking, process-exit lock release and an already checkpointed ledger.

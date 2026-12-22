@@ -533,3 +533,33 @@ inputs and a checkpointed ledger. The WAL check detects an outstanding WAL at
 capture start. It does not coordinate live writers. Timings include staging
 and complete financial replay. See the [protocol](docs/coordinated-recovery-protocol.md)
 and [sample output](evidence/coordinated-recovery.json).
+
+### Request capture across a publication boundary
+
+Use the guarded mode when a publisher may advance the journal between the
+operator selecting a recovery point and the archive being written. Keep the
+request immutable until capture completes.
+
+```sh
+python -m recon.recovery_point acknowledge out/chain evidence/statements out/authority.sqlite > out/request.json
+python -m recon.recovery_point capture out/chain evidence/statements out/authority.sqlite out/guarded.zip \
+  --request out/request.json > out/guarded-receipt.json
+PYTHONPATH=. python tests/guarded_capture_drill.py out/chain
+```
+
+Acknowledgment and capture both take the warehouse ledger writer lock, followed
+by a SQLite write reservation on the existing authority registry. Each checks
+the twelve financial files and logical registry receipt. Capture retains both
+locks through exclusive archive publication. An intervening journal advance
+or financial replacement rejects the stale request before creating the archive.
+The writer lock blocks the warehouse's normal apply and sign-off operations.
+External publication, manifest and book producers must keep those inputs
+immutable during capture or take the same lock. This is a single-host cooperative
+protocol that reads all financial inputs on each request check, with no
+cross-system or power-loss guarantee. The original offline capture remains
+available for quiescent inputs.
+
+The [protocol](docs/capture-quiescence-protocol.md) fixes the two interleavings.
+The [local observations](evidence/guarded-capture.json) include two deliberate
+100 ms overlap probes, process startup, synchronization and archive creation in
+the elapsed capture window. That timing is a demonstration of contention.
