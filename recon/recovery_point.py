@@ -1,5 +1,6 @@
 """Pair a two-successor settlement input bundle with a separately retained registry receipt."""
 import argparse
+from contextlib import closing, contextmanager
 from hashlib import sha256
 import json
 import os
@@ -11,6 +12,7 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
 import duckdb
 
+from .store import writer_lock
 from . import authority_restore
 from .authority_store import current
 from .restatement_fork import inventory_pin, select
@@ -28,6 +30,39 @@ def digest(stream):
     while block := stream.read(1 << 20):
         hash_.update(block)
     return hash_.hexdigest()
+
+
+@contextmanager
+def reserved(folder, registry):
+    # Fixed acquisition order: file writers, then authority publishers.
+    with writer_lock(folder / "ledger.duckdb"):
+        uri = registry.resolve().as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            if (folder / "ledger.duckdb.wal").exists():
+                raise ValueError("ledger_requires_checkpoint")
+            yield
+
+
+def boundary(folder, statements, registry):
+    files = {}
+    for base, names in ((folder, DATA), (statements, STATEMENTS)):
+        for name in names:
+            with (base / name).open("rb") as source:
+                files[name] = digest(source)
+    return dict(version=1, registry=authority_restore.receipt(registry), files=files)
+
+
+def acknowledge(folder, statements, registry):
+    with reserved(folder, registry):
+        return boundary(folder, statements, registry)
+
+
+def capture_requested(folder, statements, registry, destination, request):
+    with reserved(folder, registry):
+        if boundary(folder, statements, registry) != request:
+            raise ValueError("requested_boundary_changed")
+        return capture(folder, statements, registry, destination)
 
 
 def capture(folder, statements, registry, destination):
@@ -90,6 +125,10 @@ if __name__ == "__main__":
     save = commands.add_parser("capture")
     for arg in ("folder", "statements", "registry", "archive"):
         save.add_argument(arg, type=Path)
+    save.add_argument("--request", type=Path)
+    ack = commands.add_parser("acknowledge")
+    for arg in ("folder", "statements", "registry"):
+        ack.add_argument(arg, type=Path)
     load = commands.add_parser("replay")
     load.add_argument("archive", type=Path)
     load.add_argument("receipt", type=Path)
@@ -97,7 +136,12 @@ if __name__ == "__main__":
     load.add_argument("as_of")
     args = parser.parse_args()
     try:
-        if args.command == "capture":
+        if args.command == "acknowledge":
+            result = acknowledge(args.folder, args.statements, args.registry)
+        elif args.command == "capture" and args.request is not None:
+            result = capture_requested(args.folder, args.statements, args.registry, args.archive,
+                                       json.loads(args.request.read_bytes()))
+        elif args.command == "capture":
             result = capture(args.folder, args.statements, args.registry, args.archive)
         else:
             result = replay(args.archive, json.loads(args.receipt.read_bytes()), args.head, args.as_of)

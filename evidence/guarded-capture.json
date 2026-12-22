@@ -1,0 +1,14 @@
+{
+  "requested_registry": "e4580a91c0c7b57012f4369b786cb101a3407c115ed0f00671997eddc084066f",
+  "later_registry": "c2c059ae7a76a516937d08593e1d22f4f88725edc2c299432119dac8fb5e2e5e",
+  "files_checked": 12,
+  "captured_bytes": 5243599,
+  "writer_wait_probe_ms": 100,
+  "registry_wait_probe_ms": 100,
+  "capture_wall_ms": 1685.195,
+  "stale_archive_visible": false,
+  "restored_deposits_minor": {
+    "EUR": 3724902,
+    "USD": 3360135
+  }
+}

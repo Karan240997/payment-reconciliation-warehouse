@@ -314,3 +314,5 @@ jobs:
         run: PYTHONPATH=. python tests/authority_drill.py audit --registry > audit/registry-replay.json
       - name: Recover coordinated inputs and replay the withdrawal
         run: PYTHONPATH=. python tests/recovery_point_drill.py audit
+      - name: Exercise ledger and registry publishers during requested capture
+        run: PYTHONPATH=. python tests/guarded_capture_drill.py audit
