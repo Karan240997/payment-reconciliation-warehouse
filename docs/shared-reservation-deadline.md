@@ -1,0 +1,5 @@
+# Shared acquisition deadline for guarded recovery
+
+On the fork fixture, keep the ledger-first acquisition order. Offer a separate opt-in deadline spanning both the cooperative ledger lock and SQLite BEGIN IMMEDIATE. Preserve the existing ledger-only budget and default behavior. Report the lock that timed out. Keep archive work outside this budget.
+
+Hold the ledger to force a ledger timeout, then hold a publisher write reservation to force a registry timeout. For three 150 ms combined-budget trials keep the registry reserved throughout and release the ledger 60 ms after the first observed contention. Record total wait and the residual budget at registry acquisition. Check that the second stage receives only the remaining budget. Include a zero-budget attempt. Verify no archive after each failure. Release both and retry the same request, verifying all twelve files and exact EUR/USD deposits from the restored archive. Report scheduler-dependent observed timing without an absolute wall-time upper guarantee. Use only trusted local files and cooperative writers on a synthetic fixture.
