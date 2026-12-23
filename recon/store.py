@@ -16,17 +16,19 @@ ECONOMIC = FIELDS.replace("ingested_day,", "")
 
 
 @contextmanager
-def writer_lock(database, *, wait_ms=None):
+def writer_lock(database, *, wait_ms=None, deadline_ns=None):
     """Wait indefinitely by default, or poll the cooperative lock for an integer millisecond budget."""
     if wait_ms is not None and (type(wait_ms) is not int or wait_ms < 0):
         raise ValueError("ledger_wait_ms_must_be_nonnegative_integer")
+    if wait_ms is not None and deadline_ns is not None:
+        raise ValueError("conflicting_lock_budgets")
     database = Path(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     with database.with_suffix(".writer.lock").open("a") as lock:
-        if wait_ms is None:
+        if deadline_ns is None and wait_ms is None:
             fcntl.flock(lock, fcntl.LOCK_EX)
         else:
-            deadline = monotonic_ns() + wait_ms * 1_000_000
+            deadline = deadline_ns if deadline_ns is not None else monotonic_ns() + wait_ms * 1_000_000
             while True:
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

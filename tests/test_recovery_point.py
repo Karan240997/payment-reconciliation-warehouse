@@ -2,6 +2,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+import sqlite3
+from contextlib import closing
 from zipfile import ZipFile
 
 from recon.store import writer_lock
@@ -70,6 +72,34 @@ class PointTests(unittest.TestCase):
         for value in (-1, True, 1.5):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "ledger_wait_ms_must"):
                 acknowledge(self.root, self.root, self.registry, ledger_wait_ms=value)
+
+    def test_shared_budget_reports_stage_and_releases_ledger(self):
+        request = acknowledge(self.root, self.root, self.registry, reservation_wait_ms=0)
+        target = self.root / "shared.zip"
+        ledger = self.root / "ledger.duckdb"
+        with writer_lock(ledger):
+            with self.assertRaisesRegex(TimeoutError, "ledger_lock_timeout"):
+                acknowledge(self.root, self.root, self.registry, reservation_wait_ms=5)
+        with closing(sqlite3.connect(self.registry)) as publisher:
+            publisher.execute("BEGIN IMMEDIATE")
+            with self.assertRaisesRegex(TimeoutError, "registry_lock_timeout"):
+                capture_requested(self.root, self.root, self.registry, target, request,
+                                  reservation_wait_ms=5)
+            self.assertFalse(target.exists())
+            with writer_lock(ledger, wait_ms=0):
+                pass
+        result = capture_requested(self.root, self.root, self.registry, target, request,
+                                   reservation_wait_ms=0)
+        self.assertEqual(result["registry"], request["registry"])
+
+    def test_bad_shared_budget_and_missing_registry(self):
+        for value in (-1, True, 1.5):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "reservation_wait_ms"):
+                acknowledge(self.root, self.root, self.registry, reservation_wait_ms=value)
+        with self.assertRaisesRegex(ValueError, "conflicting_lock_budgets"):
+            acknowledge(self.root, self.root, self.registry, ledger_wait_ms=0, reservation_wait_ms=0)
+        with self.assertRaises(sqlite3.OperationalError):
+            acknowledge(self.root, self.root, self.root / "absent.sqlite", reservation_wait_ms=2)
 
     def test_wrong_registry_and_inventory(self):
         with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):

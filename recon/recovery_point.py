@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
+from time import monotonic_ns, sleep
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
 import duckdb
@@ -32,13 +33,41 @@ def digest(stream):
     return hash_.hexdigest()
 
 
-@contextmanager
-def reserved(folder, registry, ledger_wait_ms=None):
-    # Fixed acquisition order: file writers, then authority publishers.
-    with writer_lock(folder / "ledger.duckdb", wait_ms=ledger_wait_ms):
-        uri = registry.resolve().as_uri() + "?mode=rw"
-        with closing(sqlite3.connect(uri, uri=True, timeout=10)) as db:
+def reserve_publisher(db, deadline_ns):
+    if deadline_ns is None:
+        db.execute("BEGIN IMMEDIATE")
+        return
+    while True:
+        try:
             db.execute("BEGIN IMMEDIATE")
+            return
+        except sqlite3.OperationalError as error:
+            if getattr(error, "sqlite_errorcode", 0) & 255 != sqlite3.SQLITE_BUSY:
+                raise
+        remaining = deadline_ns - monotonic_ns()
+        if remaining <= 0:
+            raise TimeoutError("registry_lock_timeout")
+        sleep(min(remaining, 10_000_000) / 1_000_000_000)
+        if monotonic_ns() >= deadline_ns:
+            raise TimeoutError("registry_lock_timeout")
+
+
+@contextmanager
+def reserved(folder, registry, ledger_wait_ms=None, reservation_wait_ms=None):
+    deadline = None
+    if reservation_wait_ms is not None:
+        if type(reservation_wait_ms) is not int or reservation_wait_ms < 0:
+            raise ValueError("reservation_wait_ms_must_be_nonnegative_integer")
+        if ledger_wait_ms is not None:
+            raise ValueError("conflicting_lock_budgets")
+        deadline = monotonic_ns() + reservation_wait_ms * 1_000_000
+    # Fixed acquisition order: file writers, then authority publishers.
+    with writer_lock(folder / "ledger.duckdb", wait_ms=ledger_wait_ms, deadline_ns=deadline):
+        uri = registry.resolve().as_uri() + "?mode=rw"
+        with closing(sqlite3.connect(uri, uri=True, timeout=10 if deadline is None else 0)) as db:
+            if reservation_wait_ms and monotonic_ns() >= deadline:
+                raise TimeoutError("registry_lock_timeout")
+            reserve_publisher(db, deadline)
             if (folder / "ledger.duckdb.wal").exists():
                 raise ValueError("ledger_requires_checkpoint")
             yield
@@ -53,13 +82,13 @@ def boundary(folder, statements, registry):
     return dict(version=1, registry=authority_restore.receipt(registry), files=files)
 
 
-def acknowledge(folder, statements, registry, *, ledger_wait_ms=None):
-    with reserved(folder, registry, ledger_wait_ms):
+def acknowledge(folder, statements, registry, *, ledger_wait_ms=None, reservation_wait_ms=None):
+    with reserved(folder, registry, ledger_wait_ms, reservation_wait_ms):
         return boundary(folder, statements, registry)
 
 
-def capture_requested(folder, statements, registry, destination, request, *, ledger_wait_ms=None):
-    with reserved(folder, registry, ledger_wait_ms):
+def capture_requested(folder, statements, registry, destination, request, *, ledger_wait_ms=None, reservation_wait_ms=None):
+    with reserved(folder, registry, ledger_wait_ms, reservation_wait_ms):
         if boundary(folder, statements, registry) != request:
             raise ValueError("requested_boundary_changed")
         return capture(folder, statements, registry, destination)
@@ -130,7 +159,9 @@ if __name__ == "__main__":
     for arg in ("folder", "statements", "registry"):
         ack.add_argument(arg, type=Path)
     for command in (save, ack):
-        command.add_argument("--ledger-wait-ms", type=int,
+        budgets = command.add_mutually_exclusive_group()
+        budgets.add_argument("--reservation-wait-ms", type=int, help="combined ledger and publisher acquisition budget in milliseconds")
+        budgets.add_argument("--ledger-wait-ms", type=int,
                              help="ledger-lock acquisition budget in milliseconds (default: wait indefinitely)")
     load = commands.add_parser("replay")
     load.add_argument("archive", type=Path)
@@ -140,13 +171,17 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         if args.command == "acknowledge":
-            result = acknowledge(args.folder, args.statements, args.registry, ledger_wait_ms=args.ledger_wait_ms)
+            result = acknowledge(args.folder, args.statements, args.registry, ledger_wait_ms=args.ledger_wait_ms,
+                                 reservation_wait_ms=args.reservation_wait_ms)
         elif args.command == "capture" and args.request is not None:
             result = capture_requested(args.folder, args.statements, args.registry, args.archive,
-                                       json.loads(args.request.read_bytes()), ledger_wait_ms=args.ledger_wait_ms)
+                                       json.loads(args.request.read_bytes()), ledger_wait_ms=args.ledger_wait_ms,
+                                       reservation_wait_ms=args.reservation_wait_ms)
         elif args.command == "capture":
             if args.ledger_wait_ms is not None:
                 raise ValueError("ledger_wait_requires_request")
+            if args.reservation_wait_ms is not None:
+                raise ValueError("reservation_wait_requires_request")
             result = capture(args.folder, args.statements, args.registry, args.archive)
         else:
             result = replay(args.archive, json.loads(args.receipt.read_bytes()), args.head, args.as_of)

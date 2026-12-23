@@ -1,0 +1,39 @@
+{
+  "samples": [
+    {
+      "budget_ms": 0,
+      "elapsed_ms": 0.256,
+      "reason": "ledger_lock_timeout"
+    },
+    {
+      "budget_ms": 0,
+      "elapsed_ms": 0.296,
+      "reason": "registry_lock_timeout"
+    },
+    {
+      "budget_ms": 150,
+      "elapsed_ms": 150.158,
+      "reason": "registry_lock_timeout",
+      "remaining_at_registry_ms": 88.38
+    },
+    {
+      "budget_ms": 150,
+      "elapsed_ms": 150.195,
+      "reason": "registry_lock_timeout",
+      "remaining_at_registry_ms": 78.786
+    },
+    {
+      "budget_ms": 150,
+      "elapsed_ms": 150.147,
+      "reason": "registry_lock_timeout",
+      "remaining_at_registry_ms": 87.979
+    }
+  ],
+  "archives_after_timeouts": 0,
+  "retry_files": 12,
+  "restored_deposits_minor": {
+    "EUR": 3724902,
+    "USD": 3360135
+  },
+  "pinned_inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db"
+}
