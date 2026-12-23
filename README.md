@@ -575,3 +575,14 @@ and archive creation run under their existing timing behavior.
 Run `PYTHONPATH=. python tests/ledger_wait_drill.py out/chain` against the fork
 fixture to reproduce the [deadline experiment](docs/ledger-lock-deadline.md)
 and compare the [synthetic local measurements](evidence/ledger-lock-deadline.json).
+
+Use `--reservation-wait-ms 150` on acknowledgment or requested capture to
+share one monotonic acquisition deadline across the ledger and SQLite publisher
+reservation. A busy ledger returns `ledger_lock_timeout`; a publisher timeout
+returns `registry_lock_timeout` and releases the ledger. Zero allows one
+immediate attempt at each stage. Keep the same retained request for a retry.
+`--ledger-wait-ms` remains available for an independent ledger budget. The
+deadline covers acquisition only; archive verification and publication can take
+longer. Run `PYTHONPATH=. python tests/reservation_wait_drill.py out/chain`
+on the fork fixture. [Protocol](docs/shared-reservation-deadline.md) ·
+[Local timings](evidence/shared-reservation-deadline.json)

@@ -318,3 +318,5 @@ jobs:
         run: PYTHONPATH=. python tests/guarded_capture_drill.py audit
       - name: Bound ledger wait and replay after retry
         run: PYTHONPATH=. python tests/ledger_wait_drill.py audit
+      - name: Share a deadline across ledger and registry contention
+        run: PYTHONPATH=. python tests/reservation_wait_drill.py audit
