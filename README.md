@@ -586,3 +586,13 @@ deadline covers acquisition only; archive verification and publication can take
 longer. Run `PYTHONPATH=. python tests/reservation_wait_drill.py out/chain`
 on the fork fixture. [Protocol](docs/shared-reservation-deadline.md) ·
 [Local timings](evidence/shared-reservation-deadline.json)
+
+Run `PYTHONPATH=. python tests/holder_death_drill.py out/chain` against the
+same fork fixture to interrupt a guarded capture after both locks are held.
+Two independent callers retry the original request at the same destination.
+The winner returns the receipt. After verifying the requested boundary, the
+other caller reports the occupied path without rebuilding the archive. Exclusive
+link publication still protects the final name if an independent writer races.
+The drill kills the holder before staging begins. Recovery after a crash
+between publication and delivery of the receipt is a separate failure boundary.
+[Protocol](docs/holder-death-protocol.md) · [Local trials](evidence/holder-death.json)

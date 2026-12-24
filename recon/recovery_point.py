@@ -2,6 +2,7 @@
 import argparse
 from contextlib import closing, contextmanager
 from hashlib import sha256
+import errno
 import json
 import os
 from pathlib import Path
@@ -91,6 +92,10 @@ def capture_requested(folder, statements, registry, destination, request, *, led
     with reserved(folder, registry, ledger_wait_ms, reservation_wait_ms):
         if boundary(folder, statements, registry) != request:
             raise ValueError("requested_boundary_changed")
+        # A queued retry need not recompress a bundle that already won publication.
+        # capture() still uses an exclusive link for writers outside this lock.
+        if os.path.lexists(destination):
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), destination)
         return capture(folder, statements, registry, destination)
 
 

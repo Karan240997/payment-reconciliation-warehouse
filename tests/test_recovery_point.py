@@ -1,6 +1,7 @@
 """Verify archive and registry binding before financial selection."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 import unittest
 import sqlite3
 from contextlib import closing
@@ -67,6 +68,19 @@ class PointTests(unittest.TestCase):
             self.assertFalse(target.exists())
         point = capture_requested(self.root, self.root, self.registry, target, request, ledger_wait_ms=0)
         self.assertEqual(point["registry"], request["registry"])
+
+    def test_existing_name_skips_archive_work_after_boundary_validation(self):
+        request = acknowledge(self.root, self.root, self.registry)
+        dangling = self.root / "unresolved.zip"
+        dangling.symlink_to(self.root / "absent")
+        with patch("recon.recovery_point.capture", side_effect=AssertionError("restaged")):
+            for path in (self.archive, dangling):
+                with self.subTest(path=path), self.assertRaises(FileExistsError):
+                    capture_requested(self.root, self.root, self.registry, path, request)
+            (self.root / DATA[0]).write_text("stale")
+            with self.assertRaisesRegex(ValueError, "requested_boundary_changed"):
+                capture_requested(self.root, self.root, self.registry, self.archive, request)
+        self.assertTrue(dangling.is_symlink())
 
     def test_invalid_ledger_wait(self):
         for value in (-1, True, 1.5):

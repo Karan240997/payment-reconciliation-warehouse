@@ -1,0 +1,53 @@
+{
+  "pinned_inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "retry_ms": 1560.129,
+      "outcomes": [
+        "exists",
+        "published"
+      ],
+      "holder_exitcode": -9,
+      "ledger_timeouts": 2,
+      "registry_busy": true,
+      "archive_bytes": 5301615,
+      "verified_files": 12,
+      "restored_deposits_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "retry_ms": 1607.449,
+      "outcomes": [
+        "exists",
+        "published"
+      ],
+      "holder_exitcode": -9,
+      "ledger_timeouts": 2,
+      "registry_busy": true,
+      "archive_bytes": 5301615,
+      "verified_files": 12,
+      "restored_deposits_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "retry_ms": 1613.976,
+      "outcomes": [
+        "exists",
+        "published"
+      ],
+      "holder_exitcode": -9,
+      "ledger_timeouts": 2,
+      "registry_busy": true,
+      "archive_bytes": 5301615,
+      "verified_files": 12,
+      "restored_deposits_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}
