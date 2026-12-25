@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import shutil
 import sqlite3
+import stat
 from tempfile import TemporaryDirectory
 from time import monotonic_ns, sleep
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
@@ -126,6 +127,43 @@ def capture(folder, statements, registry, destination):
     return dict(version=1, inventory=inventory, registry=registry_pin, archive=archive_pin)
 
 
+def recover_receipt(archive, request):
+    """Verify a published bundle against its independently retained boundary."""
+    if (not isinstance(request, dict) or type(request.get("version")) is not int
+            or request["version"] != 1 or not isinstance(request.get("files"), dict)
+            or set(request["files"]) != set((*DATA, *STATEMENTS))
+            or not isinstance(request.get("registry"), str)):
+        raise ValueError("invalid_recovery_request")
+    before = archive.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("expected_regular_archive")
+    with archive.open("rb") as source, TemporaryDirectory() as temp:
+        if not os.path.samestat(before, os.fstat(source.fileno())):
+            raise ValueError("recovery_archive_changed")
+        archive_pin = digest(source)
+        source.seek(0)
+        with ZipFile(source) as bundle:
+            if sorted(bundle.namelist()) != sorted(MEMBERS):
+                raise ValueError("recovery_inventory_mismatch")
+            for name, expected in request["files"].items():
+                with bundle.open(name) as member:
+                    if digest(member) != expected:
+                        raise ValueError("requested_file_mismatch: " + name)
+            snapshot = Path(temp) / "registry.json"
+            with bundle.open("registry.json") as member, snapshot.open("xb") as target:
+                shutil.copyfileobj(member, target)
+        checked = Path(temp) / "checked.sqlite"
+        authority_restore.restore(snapshot, request["registry"], checked)
+        parent, *heads = [request["files"][name] for name in PUBLICATIONS]
+        inventory = inventory_pin(parent, heads)
+        current(checked, inventory)
+        after = archive.lstat()
+        if (not os.path.samestat(before, after) or before.st_size != after.st_size
+                or before.st_ctime_ns != after.st_ctime_ns):
+            raise ValueError("recovery_archive_changed")
+    return dict(version=1, inventory=inventory, registry=request["registry"], archive=archive_pin)
+
+
 def replay(archive, receipt, head, as_of):
     if receipt.get("version") != 1:
         raise ValueError("unknown_recovery_point")
@@ -168,6 +206,9 @@ if __name__ == "__main__":
         budgets.add_argument("--reservation-wait-ms", type=int, help="combined ledger and publisher acquisition budget in milliseconds")
         budgets.add_argument("--ledger-wait-ms", type=int,
                              help="ledger-lock acquisition budget in milliseconds (default: wait indefinitely)")
+    recover = commands.add_parser("recover-receipt")
+    recover.add_argument("archive", type=Path)
+    recover.add_argument("request", type=Path)
     load = commands.add_parser("replay")
     load.add_argument("archive", type=Path)
     load.add_argument("receipt", type=Path)
@@ -188,6 +229,8 @@ if __name__ == "__main__":
             if args.reservation_wait_ms is not None:
                 raise ValueError("reservation_wait_requires_request")
             result = capture(args.folder, args.statements, args.registry, args.archive)
+        elif args.command == "recover-receipt":
+            result = recover_receipt(args.archive, json.loads(args.request.read_bytes()))
         else:
             result = replay(args.archive, json.loads(args.receipt.read_bytes()), args.head, args.as_of)
     except (ValueError, KeyError, OSError, BadZipFile, sqlite3.Error, duckdb.Error) as error:

@@ -12,7 +12,7 @@ from recon.authority import read_journal
 from recon.authority_store import current, publish
 from recon.authority_restore import receipt
 from recon.issuer_policy import checkpoint_sha256
-from recon.recovery_point import acknowledge, capture_requested, capture, digest, replay, DATA, STATEMENTS, PUBLICATIONS
+from recon.recovery_point import acknowledge, capture_requested, capture, digest, recover_receipt, replay, DATA, STATEMENTS, PUBLICATIONS
 from recon.restatement_fork import inventory_pin
 from hashlib import sha256
 
@@ -38,6 +38,28 @@ class PointTests(unittest.TestCase):
         publish(self.registry, self.inventory, verified, doc, checkpoint_sha256(doc))
         self.archive = self.root / "bundle.zip"
         self.point = capture(self.root, self.root, self.registry, self.archive)
+
+    def test_receipt_roundtrip_after_inputs_advance(self):
+        request = acknowledge(self.root, self.root, self.registry)
+        (self.root / DATA[0]).write_bytes(b"advanced")
+        self.assertEqual(recover_receipt(self.archive, request), self.point)
+        with self.assertRaisesRegex(ValueError, "registry_receipt_mismatch"):
+            recover_receipt(self.archive, dict(request, registry="different"))
+        with self.assertRaisesRegex(ValueError, "invalid_recovery_request"):
+            recover_receipt(self.archive, dict(request, files={}))
+
+    def test_receipt_rejects_substituted_file_or_missing_member(self):
+        request = acknowledge(self.root, self.root, self.registry)
+        for remove, reason in ((False, "requested_file_mismatch"), (True, "recovery_inventory_mismatch")):
+            target = self.root / "modified.zip"
+            with ZipFile(self.archive) as source, ZipFile(target, "w") as dest:
+                for name in source.namelist():
+                    if name != DATA[0]:
+                        dest.writestr(name, source.read(name))
+                    elif not remove:
+                        dest.writestr(name, b"substituted")
+            with self.subTest(remove=remove), self.assertRaisesRegex(ValueError, reason):
+                recover_receipt(target, request)
 
     def test_stale_registry_state_after_quiet_extension(self):
         doc, previous = current(self.registry, self.inventory)
