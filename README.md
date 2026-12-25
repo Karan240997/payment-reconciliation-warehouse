@@ -596,3 +596,13 @@ link publication still protects the final name if an independent writer races.
 The drill kills the holder before staging begins. Recovery after a crash
 between publication and delivery of the receipt is a separate failure boundary.
 [Protocol](docs/holder-death-protocol.md) · [Local trials](evidence/holder-death.json)
+
+If the final archive exists but the publisher exited before returning a receipt,
+keep the independently acknowledged request and run
+`python -m recon.recovery_point recover-receipt recovery.zip request.json`.
+The command verifies each financial member, restores and checks the logical
+registry, and returns a replayable receipt for the observed archive bytes.
+It requires an immutable, trusted local archive. Different ZIP encodings of
+the same approved input boundary can have different archive hashes. A killed
+publisher can leave its private staging directory alongside the final archive.
+[Crash protocol](docs/lost-receipt-protocol.md) · [Trial results](evidence/lost-receipt.json)

@@ -1,0 +1,50 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "holder_exitcode": -9,
+      "verified_files": 12,
+      "archive_sha256": "14a28b1f290497d7093e70a125086f87ef375ee9f0d609e316f7ed25c0cc3270",
+      "archive_bytes": 5309450,
+      "readback_ms": [
+        152.986,
+        85.831
+      ],
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      },
+      "abandoned_staging_dirs": 1
+    },
+    {
+      "holder_exitcode": -9,
+      "verified_files": 12,
+      "archive_sha256": "f3232cf62e1175746ca8a6e9c37a1775ba5438fa8ff5ce436635cd429ef5cf96",
+      "archive_bytes": 5309450,
+      "readback_ms": [
+        79.505,
+        78.9
+      ],
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      },
+      "abandoned_staging_dirs": 1
+    },
+    {
+      "holder_exitcode": -9,
+      "verified_files": 12,
+      "archive_sha256": "0b4e0b9473d19c7a87a713a3a79cca3d6710d98dba05a385d3174164577f6814",
+      "archive_bytes": 5309450,
+      "readback_ms": [
+        79.559,
+        77.832
+      ],
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      },
+      "abandoned_staging_dirs": 1
+    }
+  ]
+}

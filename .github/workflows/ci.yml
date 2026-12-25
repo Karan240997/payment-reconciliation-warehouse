@@ -322,3 +322,5 @@ jobs:
         run: PYTHONPATH=. python tests/reservation_wait_drill.py audit
       - name: Recover after the capture holder dies and two callers retry
         run: PYTHONPATH=. python tests/holder_death_drill.py audit
+      - name: Recover the receipt after final archive publication
+        run: PYTHONPATH=. python tests/lost_receipt_drill.py audit
