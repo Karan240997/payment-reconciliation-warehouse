@@ -324,3 +324,5 @@ jobs:
         run: PYTHONPATH=. python tests/holder_death_drill.py audit
       - name: Recover the receipt after final archive publication
         run: PYTHONPATH=. python tests/lost_receipt_drill.py audit
+      - name: Recover abandoned capture staging with an active publisher
+        run: PYTHONPATH=. python tests/capture_cleanup_drill.py audit

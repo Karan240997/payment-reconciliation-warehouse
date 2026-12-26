@@ -1,0 +1,65 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "scan": {
+        "retired": 1,
+        "active": 1,
+        "unrecognized": 1
+      },
+      "repeat": {
+        "retired": 0,
+        "active": 0,
+        "unrecognized": 1
+      },
+      "scan_ms": 0.918,
+      "archive_sha256": "9fc89facc26416f8dfef6cecbbf4599e27d185e9bad567a9e1ef89653c939b71",
+      "archive_bytes": 5243628,
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "scan": {
+        "retired": 1,
+        "active": 1,
+        "unrecognized": 1
+      },
+      "repeat": {
+        "retired": 0,
+        "active": 0,
+        "unrecognized": 1
+      },
+      "scan_ms": 0.62,
+      "archive_sha256": "2285762bc8ab6e3a369140c083a70ac017526b59dd3b37b35779d24c9f72ce66",
+      "archive_bytes": 5243628,
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "scan": {
+        "retired": 1,
+        "active": 1,
+        "unrecognized": 1
+      },
+      "repeat": {
+        "retired": 0,
+        "active": 0,
+        "unrecognized": 1
+      },
+      "scan_ms": 0.499,
+      "archive_sha256": "b62e949d6a8b9c1c71d75b9eb05b73c562200102f2ca8083368f926942d5d5b2",
+      "archive_bytes": 5243628,
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}
