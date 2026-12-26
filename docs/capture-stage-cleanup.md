@@ -1,0 +1,5 @@
+# Destination-scoped capture staging cleanup
+
+Freeze three independent synthetic trials using the existing two-successor fixture and approved registry. Kill the publisher immediately after the final hard link, then verify the installed archive. Hold a second publisher for the same destination inside its private staging directory while an independent cleanup scans. Require exactly one retired abandoned stage and one skipped live stage. Preserve unrelated stages and symlink controls, release the live publisher, and require its duplicate publication to fail without changing the archive. Repeat cleanup and require zero retired stages. Recover the receipt against the retained request, replay both currencies, and record scan duration, counts and archive hashes for each trial.
+
+The experiment uses trusted local POSIX directories and cooperative publishers. Only newly namespaced staging directories are eligible; anonymous historical temporary directories cannot be attributed safely. No abrupt host power loss or network filesystem claim.
