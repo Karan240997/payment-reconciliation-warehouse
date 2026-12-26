@@ -16,6 +16,7 @@ from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import duckdb
 
 from .store import writer_lock
+from .capture_staging import capture_stage, clean_stages
 from . import authority_restore
 from .authority_store import current
 from .restatement_fork import inventory_pin, select
@@ -104,8 +105,7 @@ def capture(folder, statements, registry, destination):
     """Capture offline financial files; retain the returned receipt outside the backup."""
     if (folder / "ledger.duckdb.wal").exists():
         raise ValueError("ledger_requires_checkpoint")
-    with TemporaryDirectory(dir=destination.parent) as tmp:
-        work = Path(tmp)
+    with capture_stage(destination) as work:
         registry_pin = authority_restore.receipt(registry)
         authority_restore.snapshot(registry, work / "registry.json")
         checked = work / "checked.sqlite"
@@ -206,6 +206,8 @@ if __name__ == "__main__":
         budgets.add_argument("--reservation-wait-ms", type=int, help="combined ledger and publisher acquisition budget in milliseconds")
         budgets.add_argument("--ledger-wait-ms", type=int,
                              help="ledger-lock acquisition budget in milliseconds (default: wait indefinitely)")
+    clean = commands.add_parser("clean-stages")
+    clean.add_argument("archive", type=Path)
     recover = commands.add_parser("recover-receipt")
     recover.add_argument("archive", type=Path)
     recover.add_argument("request", type=Path)
@@ -229,6 +231,8 @@ if __name__ == "__main__":
             if args.reservation_wait_ms is not None:
                 raise ValueError("reservation_wait_requires_request")
             result = capture(args.folder, args.statements, args.registry, args.archive)
+        elif args.command == "clean-stages":
+            result = clean_stages(args.archive)
         elif args.command == "recover-receipt":
             result = recover_receipt(args.archive, json.loads(args.request.read_bytes()))
         else:

@@ -606,3 +606,26 @@ It requires an immutable, trusted local archive. Different ZIP encodings of
 the same approved input boundary can have different archive hashes. A killed
 publisher can leave its private staging directory alongside the final archive.
 [Crash protocol](docs/lost-receipt-protocol.md) · [Trial results](evidence/lost-receipt.json)
+
+### Recover capture staging after a publisher exits
+
+Run `python -m recon.recovery_point clean-stages PATH/point.zip` on a trusted
+local POSIX archive directory. New captures allocate a destination-specific
+private directory, mark it with the archive basename and hold an exclusive
+directory lease through final publication and cleanup. The cleaner visits the
+reserved namespace for that basename, skips live leases, and removes marked
+idle stages. Its JSON output counts retired, active and unrecognized entries.
+The final archive can remain in place and its recovered receipt still verifies.
+
+Creation and cleanup briefly serialize on the parent directory (including
+the time to remove stale contents). A crashed capture can leave an unmarked
+directory if interrupted during initialization. Unmarked entries, symlinks
+and anonymous directories from older releases require separate inspection.
+A concurrent readback that detects an archive metadata change can be retried
+after cleanup. The protocol assumes cooperative writers on a trusted local
+filesystem and does not authenticate arbitrary directory contents.
+
+Run `PYTHONPATH=. python tests/capture_cleanup_drill.py out/chain` against
+the fork fixture to exercise a killed publisher, a simultaneous live publisher,
+an unrelated stage, a symlink and a second cleanup pass.
+[Protocol](docs/capture-stage-cleanup.md) · [Local runs](evidence/capture-stage-cleanup.json)
