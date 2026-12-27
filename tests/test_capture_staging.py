@@ -24,3 +24,10 @@ class CaptureStagingTests(unittest.TestCase):
                 self.assertEqual(clean_stages(target), dict(retired=0, active=1, unrecognized=0))
                 self.assertTrue(stage.is_dir())
             self.assertEqual(clean_stages(target), dict(retired=0, active=0, unrecognized=0))
+
+    def test_other_publisher_finishes_and_interrupted_cleanup_can_retry(self):
+        from shared_parent_drill import trial
+
+        result = trial(kill=True)
+        self.assertTrue(result["published_while_paused"])
+        self.assertEqual(result["retry_retired"], 1)
