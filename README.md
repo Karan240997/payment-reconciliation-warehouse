@@ -617,9 +617,12 @@ reserved namespace for that basename, skips live leases, and removes marked
 idle stages. Its JSON output counts retired, active and unrecognized entries.
 The final archive can remain in place and its recovered receipt still verifies.
 
-Creation and cleanup briefly serialize on the parent directory (including
-the time to remove stale contents). A crashed capture can leave an unmarked
-directory if interrupted during initialization. Unmarked entries, symlinks
+Publishers and cleaners share a parent lock during stage initialization, lease
+acquisition, and final marker/directory removal. Enumeration, marker validation,
+and recursive payload deletion run outside that lock. A cleaner holds the stage
+lease until retirement. If it dies mid-deletion, another pass can finish the
+marked directory. A crash during initialization or between marker unlink and
+final directory removal can leave an unmarked directory. Unmarked entries, symlinks
 and anonymous directories from older releases require separate inspection.
 A concurrent readback that detects an archive metadata change can be retried
 after cleanup. The protocol assumes cooperative writers on a trusted local
@@ -629,3 +632,18 @@ Run `PYTHONPATH=. python tests/capture_cleanup_drill.py out/chain` against
 the fork fixture to exercise a killed publisher, a simultaneous live publisher,
 an unrelated stage, a symlink and a second cleanup pass.
 [Protocol](docs/capture-stage-cleanup.md) · [Local runs](evidence/capture-stage-cleanup.json)
+
+To reproduce the shared-parent benchmark, extract the previous implementation
+from the repository history and run three paired, process-gated comparisons:
+
+```sh
+git show a5bfe57a401aad2a482fa0621dbd820bc53f2b10:recon/capture_staging.py > /tmp/previous_capture_staging.py
+PYTHONPATH=. python tests/shared_parent_drill.py --baseline /tmp/previous_capture_staging.py
+```
+
+The old and new publishers use separate destinations in the cleaner's parent.
+Each pair observes whether publication finishes during a one-second pause in
+recursive deletion. A separate interruption verifies retry after a cleaner dies.
+The gate measures lock scope. Filesystem work, scheduler delay and contention
+during stage initialization or final unlink can still delay unrelated writers.
+[Measured trials](evidence/shared-parent-cleanup.json)

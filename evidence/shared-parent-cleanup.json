@@ -1,0 +1,45 @@
+{
+  "pairs": [
+    {
+      "old": {
+        "published_while_paused": false,
+        "publisher_ms": 1006.277,
+        "retry_retired": 0
+      },
+      "new": {
+        "published_while_paused": true,
+        "publisher_ms": 0.47,
+        "retry_retired": 0
+      }
+    },
+    {
+      "new": {
+        "published_while_paused": true,
+        "publisher_ms": 2.018,
+        "retry_retired": 0
+      },
+      "old": {
+        "published_while_paused": false,
+        "publisher_ms": 1011.147,
+        "retry_retired": 0
+      }
+    },
+    {
+      "old": {
+        "published_while_paused": false,
+        "publisher_ms": 1000.948,
+        "retry_retired": 0
+      },
+      "new": {
+        "published_while_paused": true,
+        "publisher_ms": 0.461,
+        "retry_retired": 0
+      }
+    }
+  ],
+  "cleaner_death": {
+    "published_while_paused": true,
+    "publisher_ms": 0.458,
+    "retry_retired": 1
+  }
+}

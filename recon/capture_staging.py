@@ -1,5 +1,5 @@
 """Coordinate capture staging on a trusted cooperative POSIX filesystem."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import fcntl
 from hashlib import sha256
 import os
@@ -48,40 +48,59 @@ def capture_stage(destination):
         yield stage
     finally:
         try:
-            with creation_lock(parent):
-                shutil.rmtree(stage)
+            retire_stage(stage)
         finally:
             os.close(lease)
 
 
+def retire_stage(stage):
+    """Caller owns the directory lease. Keep the marker until final removal."""
+    marker = stage / ".capture-target"
+    for child in stage.iterdir():
+        if child == marker:
+            continue
+        if stat.S_ISDIR(child.lstat().st_mode):
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    with creation_lock(stage.parent):
+        marker.unlink()
+        stage.rmdir()
+
+
 def clean_stages(destination):
-    """Remove only marked, idle staging directories for this archive name."""
+    """Remove marked, idle stages observed during this pass."""
     counts = dict(retired=0, active=0, unrecognized=0)
     prefix = stage_prefix(destination)
-    with creation_lock(destination.parent):
-        for stage in destination.parent.iterdir():
-            suffix = stage.name.removeprefix(prefix)
-            if (stage == destination or not stage.name.startswith(prefix)
-                    or not re.fullmatch("[0-9a-f]{32}", suffix)):
-                continue
-            if not stat.S_ISDIR(stage.lstat().st_mode):
-                counts["unrecognized"] += 1
-                continue
-            with directory_fd(stage) as lease:
+    for stage in destination.parent.iterdir():
+        if stage == destination or not stage.name.startswith(prefix):
+            continue
+        if not re.fullmatch("[0-9a-f]{32}", stage.name[len(prefix):]):
+            continue
+        with ExitStack() as locks:
+            with creation_lock(destination.parent):
+                try:
+                    mode = stage.lstat().st_mode
+                except FileNotFoundError:
+                    continue  # Another cleaner or publisher finished first.
+                if not stat.S_ISDIR(mode):
+                    counts["unrecognized"] += 1
+                    continue
+                lease = locks.enter_context(directory_fd(stage))
                 try:
                     fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
                     counts["active"] += 1
                     continue
-                marker = stage / ".capture-target"
-                try:
-                    marked = (stat.S_ISREG(marker.lstat().st_mode)
-                              and marker.read_bytes() == os.fsencode(destination.name))
-                except FileNotFoundError:
-                    marked = False
-                if not marked:
-                    counts["unrecognized"] += 1
-                    continue
-                shutil.rmtree(stage)
+            marker = stage / ".capture-target"
+            try:
+                marked = (stat.S_ISREG(marker.lstat().st_mode)
+                          and marker.read_bytes() == os.fsencode(destination.name))
+            except FileNotFoundError:
+                marked = False
+            if marked:
+                retire_stage(stage)
                 counts["retired"] += 1
+            else:
+                counts["unrecognized"] += 1
     return counts
