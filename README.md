@@ -621,9 +621,13 @@ Publishers and cleaners share a parent lock during stage initialization, lease
 acquisition, and final marker/directory removal. Enumeration, marker validation,
 and recursive payload deletion run outside that lock. A cleaner holds the stage
 lease until retirement. If it dies mid-deletion, another pass can finish the
-marked directory. A crash during initialization or between marker unlink and
-final directory removal can leave an unmarked directory. Unmarked entries, symlinks
-and anonymous directories from older releases require separate inspection.
+marked directory. Before unlinking the final marker, retirement records the target basename,
+device and inode in a user extended attribute on the leased directory where
+the filesystem supports it. A retry can use that attribute to remove an
+empty directory after process death. It skips untagged directories, copied
+attributes bound to another inode, and nonempty markerless directories.
+Older releases, interrupted initialization and filesystems that reject the
+attribute can leave unrecognized entries requiring separate inspection.
 A concurrent readback that detects an archive metadata change can be retried
 after cleanup. The protocol assumes cooperative writers on a trusted local
 filesystem and does not authenticate arbitrary directory contents.
@@ -647,3 +651,17 @@ recursive deletion. A separate interruption verifies retry after a cleaner dies.
 The gate measures lock scope. Filesystem work, scheduler delay and contention
 during stage initialization or final unlink can still delay unrelated writers.
 [Measured trials](evidence/shared-parent-cleanup.json)
+
+To interrupt the publisher immediately after marker unlink, replay the synthetic
+archive and compare cleanup outcomes with the prior release:
+
+```sh
+git show 89034b3489ffcb95dc84bdacf8caa8418b8067ad:recon/capture_staging.py > /tmp/pre-retirement-tag.py
+PYTHONPATH=. python tests/marker_unlink_drill.py out/chain --baseline /tmp/pre-retirement-tag.py
+```
+
+The paired drill requires a local filesystem with writable user extended
+attributes. The attribute follows the inode and can be written by its owner.
+The experiment covers process death on a trusted host. Power-loss durability
+and shared-filesystem semantics require separate validation.
+[Measured trials](evidence/marker-unlink-recovery.json)

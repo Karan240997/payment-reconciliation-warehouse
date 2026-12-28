@@ -326,3 +326,5 @@ jobs:
         run: PYTHONPATH=. python tests/lost_receipt_drill.py audit
       - name: Recover abandoned capture staging with an active publisher
         run: PYTHONPATH=. python tests/capture_cleanup_drill.py audit
+      - name: Recover an empty stage after final marker unlink
+        run: PYTHONPATH=. python tests/marker_unlink_drill.py audit

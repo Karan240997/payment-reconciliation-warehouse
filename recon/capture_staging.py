@@ -1,5 +1,6 @@
 """Coordinate capture staging on a trusted cooperative POSIX filesystem."""
 from contextlib import ExitStack, contextmanager
+import errno
 import fcntl
 from hashlib import sha256
 import os
@@ -7,6 +8,10 @@ import re
 import shutil
 import stat
 from uuid import uuid4
+
+
+RETIREMENT_ATTR = "user.recon.capture-retirement-v1"
+ATTR_UNAVAILABLE = {errno.ENOTSUP, errno.ENOSYS, errno.EPERM, errno.EACCES}
 
 
 def stage_prefix(destination):
@@ -48,12 +53,16 @@ def capture_stage(destination):
         yield stage
     finally:
         try:
-            retire_stage(stage)
+            retire_stage(stage, destination)
         finally:
             os.close(lease)
 
 
-def retire_stage(stage):
+def retirement_tag(destination, identity):
+    return f"{identity.st_dev}:{identity.st_ino}:".encode("ascii") + os.fsencode(destination.name)
+
+
+def retire_stage(stage, destination):
     """Caller owns the directory lease. Keep the marker until final removal."""
     marker = stage / ".capture-target"
     for child in stage.iterdir():
@@ -63,9 +72,39 @@ def retire_stage(stage):
             shutil.rmtree(child)
         else:
             child.unlink()
+    # The directory owns this evidence until rmdir, including after marker unlink.
+    if hasattr(os, "setxattr"):
+        try:
+            os.setxattr(stage, RETIREMENT_ATTR, retirement_tag(destination, stage.lstat()),
+                        follow_symlinks=False)
+        except OSError as exc:
+            if exc.errno not in ATTR_UNAVAILABLE | {errno.ENOSPC, errno.EDQUOT}:
+                raise
     with creation_lock(stage.parent):
         marker.unlink()
         stage.rmdir()
+
+
+def finish_empty_retirement(stage, destination, lease):
+    """Only rmdir a leased inode with matching evidence. Never remove children."""
+    if not hasattr(os, "getxattr"):
+        return False
+    try:
+        target = os.getxattr(lease, RETIREMENT_ATTR)
+    except OSError as exc:
+        if exc.errno in ATTR_UNAVAILABLE | {errno.ENODATA, getattr(errno, "ENOATTR", None)}:
+            return False
+        raise
+    if target != retirement_tag(destination, os.fstat(lease)):
+        return False
+    with creation_lock(stage.parent):
+        try:
+            stage.rmdir()
+        except OSError as exc:
+            if exc.errno in {errno.ENOTEMPTY, errno.EEXIST}:
+                return False
+            raise
+    return True
 
 
 def clean_stages(destination):
@@ -97,9 +136,11 @@ def clean_stages(destination):
                 marked = (stat.S_ISREG(marker.lstat().st_mode)
                           and marker.read_bytes() == os.fsencode(destination.name))
             except FileNotFoundError:
-                marked = False
+                recovered = finish_empty_retirement(stage, destination, lease)
+                counts["retired" if recovered else "unrecognized"] += 1
+                continue
             if marked:
-                retire_stage(stage)
+                retire_stage(stage, destination)
                 counts["retired"] += 1
             else:
                 counts["unrecognized"] += 1

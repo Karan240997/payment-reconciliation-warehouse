@@ -1,0 +1,77 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "pairs": [
+    {
+      "old": {
+        "retired": 0,
+        "repeat_retired": 0,
+        "scan_ms": 0.626,
+        "archive_sha256": "daf5c37be9b815f644fec59926913398427259f814b21b3421456333a774107c",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      },
+      "new": {
+        "retired": 1,
+        "repeat_retired": 0,
+        "scan_ms": 2.581,
+        "archive_sha256": "a9d1b3d137fd5461d9f50db20dfefd4facf134cfa795d36da91ab1672a7af3d2",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      }
+    },
+    {
+      "new": {
+        "retired": 1,
+        "repeat_retired": 0,
+        "scan_ms": 0.658,
+        "archive_sha256": "1ff8106f1cce091e74c94ae539d6839dd6dd44f13aff9daba960eeb380dbdaf7",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      },
+      "old": {
+        "retired": 0,
+        "repeat_retired": 0,
+        "scan_ms": 0.46,
+        "archive_sha256": "238ebbefc475b44fed1fe469f0db9cc8f741f6338ae4d52029d6d92a355c3d3e",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      }
+    },
+    {
+      "old": {
+        "retired": 0,
+        "repeat_retired": 0,
+        "scan_ms": 0.556,
+        "archive_sha256": "1c01d15b77b1d673f2d2e62c830f317bb6d0b5a3cede33a828c1c1e2a10cad2c",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      },
+      "new": {
+        "retired": 1,
+        "repeat_retired": 0,
+        "scan_ms": 0.709,
+        "archive_sha256": "c1acb695e2b5a9e077fab3a4f09a2df2399d77f75501ec0d142eb8524003bab1",
+        "files_verified": 12,
+        "balances_minor": {
+          "EUR": 3724902,
+          "USD": 3360135
+        }
+      }
+    }
+  ]
+}
