@@ -626,8 +626,11 @@ device and inode in a user extended attribute on the leased directory where
 the filesystem supports it. A retry can use that attribute to remove an
 empty directory after process death. It skips untagged directories, copied
 attributes bound to another inode, and nonempty markerless directories.
-Older releases, interrupted initialization and filesystems that reject the
-attribute can leave unrecognized entries requiring separate inspection.
+New publishers also stamp the leased directory before writing its initial
+marker. Cleanup can recover an empty stage if the publisher dies between
+those two operations. Death directly after mkdir can still leave an untagged
+directory. Those entries, older untagged stages and stages on filesystems that
+reject the attribute remain available for manual inspection.
 A concurrent readback that detects an archive metadata change can be retried
 after cleanup. The protocol assumes cooperative writers on a trusted local
 filesystem and does not authenticate arbitrary directory contents.
@@ -665,3 +668,16 @@ attributes. The attribute follows the inode and can be written by its owner.
 The experiment covers process death on a trusted host. Power-loss durability
 and shared-filesystem semantics require separate validation.
 [Measured trials](evidence/marker-unlink-recovery.json)
+
+To exercise both initialization boundaries against the previous release, use
+the same synthetic fork fixture and a local filesystem with writable user
+extended attributes:
+
+```sh
+git show ea4947322fca49309c5325e98543a84e5c5300ec:recon/capture_staging.py > /tmp/pre-initial-stamp.py
+PYTHONPATH=. python tests/initial_marker_drill.py out/chain --baseline /tmp/pre-initial-stamp.py
+```
+
+Each trial interrupts a real publisher, runs cleanup twice, and retries capture
+against the same destination. It verifies the retry receipt and replays both
+currency balances. [Paired observations](evidence/initial-marker-recovery.json)
