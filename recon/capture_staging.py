@@ -44,6 +44,7 @@ def capture_stage(destination):
         lease = os.open(stage, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(lease, fcntl.LOCK_EX)
+            stamp_stage(stage, destination)
             (stage / ".capture-target").write_bytes(os.fsencode(destination.name))
         except BaseException:
             os.close(lease)
@@ -62,6 +63,17 @@ def retirement_tag(destination, identity):
     return f"{identity.st_dev}:{identity.st_ino}:".encode("ascii") + os.fsencode(destination.name)
 
 
+def stamp_stage(stage, destination):
+    """Bind the destination to this directory before a marker boundary."""
+    if hasattr(os, "setxattr"):
+        try:
+            os.setxattr(stage, RETIREMENT_ATTR, retirement_tag(destination, stage.lstat()),
+                        follow_symlinks=False)
+        except OSError as exc:
+            if exc.errno not in ATTR_UNAVAILABLE | {errno.ENOSPC, errno.EDQUOT}:
+                raise
+
+
 def retire_stage(stage, destination):
     """Caller owns the directory lease. Keep the marker until final removal."""
     marker = stage / ".capture-target"
@@ -72,14 +84,8 @@ def retire_stage(stage, destination):
             shutil.rmtree(child)
         else:
             child.unlink()
-    # The directory owns this evidence until rmdir, including after marker unlink.
-    if hasattr(os, "setxattr"):
-        try:
-            os.setxattr(stage, RETIREMENT_ATTR, retirement_tag(destination, stage.lstat()),
-                        follow_symlinks=False)
-        except OSError as exc:
-            if exc.errno not in ATTR_UNAVAILABLE | {errno.ENOSPC, errno.EDQUOT}:
-                raise
+    # Older stages can reach retirement without an initialization stamp.
+    stamp_stage(stage, destination)
     with creation_lock(stage.parent):
         marker.unlink()
         stage.rmdir()

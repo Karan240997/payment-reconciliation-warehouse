@@ -50,3 +50,28 @@ class MarkerUnlinkTests(unittest.TestCase):
                 unknown = self.leave_stage(target)
             self.assertEqual(clean_stages(target), dict(retired=0, active=0, unrecognized=1))
             self.assertTrue(unknown.is_dir())
+
+    def test_initial_stamp_precedes_marker_and_cleaner_preserves_live_stage(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "point.zip"
+            write_bytes = Path.write_bytes
+            observed = []
+
+            def inspect_before_write(marker, contents):
+                if marker.name == ".capture-target":
+                    if not hasattr(os, "getxattr"):
+                        self.skipTest("requires user xattrs")
+                    try:
+                        observed.append(os.getxattr(marker.parent, RETIREMENT_ATTR))
+                    except OSError as exc:
+                        if exc.errno in {errno.ENODATA, errno.ENOTSUP, errno.EACCES, errno.EPERM}:
+                            self.skipTest("requires writable user xattrs")
+                        raise
+                    self.assertFalse(marker.exists())
+                return write_bytes(marker, contents)
+
+            with patch.object(Path, "write_bytes", inspect_before_write), capture_stage(target) as stage:
+                (stage / "data").write_bytes(b"live")
+                self.assertEqual(clean_stages(target)["active"], 1)
+                self.assertEqual((stage / "data").read_bytes(), b"live")
+            self.assertEqual(len(observed), 1)

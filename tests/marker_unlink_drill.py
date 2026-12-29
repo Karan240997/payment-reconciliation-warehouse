@@ -68,7 +68,7 @@ def trial(folder, registry, request, pins, target, baseline):
                 files_verified=len(request["files"]), balances_minor=balances)
 
 
-def run(folder, baseline):
+def run(folder, baseline, trial_fn=trial):
     pins = read_journal(EVIDENCE / "fork-pins.json")
     heads = {d["sha256"]: d for d in read_journal(EVIDENCE / "fork-controls.json")["decisions"].values()}
     journal = read_journal(EVIDENCE / "authority-journal.json")
@@ -83,8 +83,8 @@ def run(folder, baseline):
             pair = {}
             for arm in arms:
                 target = root / f"{i}-{arm}" / "point.zip"
-                pair[arm] = trial(folder, registry, request, pins, target,
-                                  baseline if arm == "old" else None)
+                pair[arm] = trial_fn(folder, registry, request, pins, target,
+                                     baseline if arm == "old" else None)
             results.append(pair)
     return dict(inventory=pins["inventory"], pairs=results)
 
