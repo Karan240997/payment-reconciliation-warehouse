@@ -681,3 +681,23 @@ PYTHONPATH=. python tests/initial_marker_drill.py out/chain --baseline /tmp/pre-
 Each trial interrupts a real publisher, runs cleanup twice, and retries capture
 against the same destination. It verifies the retry receipt and replays both
 currency balances. [Paired observations](evidence/initial-marker-recovery.json)
+
+New publishers write the destination name to `.capture-target.pending` and
+rename it to `.capture-target` after the write completes. Under an exclusive
+lease, a cleaner may remove an abandoned pending marker only when the stage
+has a matching inode-bound stamp, its sole child is a regular single-link
+pending file, and the bytes are a prefix of the expected basename (including
+an empty prefix). A mismatched **committed** marker still requires inspection
+even when its contents are such a prefix. A process interruption between the
+pending-file unlink and directory removal leaves a stamped empty directory
+that the existing retry handles.
+
+Run the empty and three-byte interruption comparison on the synthetic fork
+fixture and a filesystem supporting user xattrs:
+
+```sh
+git show 537bbc15b9d7082394be1c3dd5497eb5e106ea5e:recon/capture_staging.py > /tmp/pre-pending-marker.py
+PYTHONPATH=. python tests/initial_marker_drill.py out/chain --interrupted-write --baseline /tmp/pre-pending-marker.py
+```
+
+[Paired observations](evidence/interrupted-marker-write.json)

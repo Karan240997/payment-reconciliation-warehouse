@@ -58,7 +58,7 @@ class MarkerUnlinkTests(unittest.TestCase):
             observed = []
 
             def inspect_before_write(marker, contents):
-                if marker.name == ".capture-target":
+                if marker.name == ".capture-target.pending":
                     if not hasattr(os, "getxattr"):
                         self.skipTest("requires user xattrs")
                     try:
@@ -75,3 +75,32 @@ class MarkerUnlinkTests(unittest.TestCase):
                 self.assertEqual(clean_stages(target)["active"], 1)
                 self.assertEqual((stage / "data").read_bytes(), b"live")
             self.assertEqual(len(observed), 1)
+
+    def test_pending_marker_requires_owner_evidence_and_exclusive_regular_file(self):
+        from recon.capture_staging import PENDING_MARKER, stamp_stage
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root / "point.zip"
+            retained = {}
+            for index, condition in enumerate(("untagged", "foreign", "payload", "symlink", "hardlink")):
+                stage = root / (stage_prefix(target) + f"{index:032x}")
+                stage.mkdir()
+                if condition != "untagged":
+                    stamp_stage(stage, target)
+                pending = stage / PENDING_MARKER
+                if condition == "symlink":
+                    source = root / "source"
+                    source.write_bytes(b"po")
+                    pending.symlink_to(source)
+                else:
+                    pending.write_bytes(b"xx" if condition == "foreign" else b"po")
+                if condition == "payload":
+                    (stage / "row").write_bytes(b"keep")
+                if condition == "hardlink":
+                    os.link(pending, root / "linked")
+                retained[pending] = pending.read_bytes()
+            self.assertEqual(clean_stages(target), dict(retired=0, active=0, unrecognized=5))
+            for pending, original in retained.items():
+                self.assertEqual(pending.read_bytes(), original)
+            self.assertEqual((root / (stage_prefix(target) + f"{2:032x}") / "row").read_bytes(), b"keep")

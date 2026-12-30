@@ -1,0 +1,251 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "pairs": [
+    {
+      "old": {
+        "empty_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.47,
+          "retry_archive_sha256": "23cb320d7b27f398865d8164bafd1f954f83f215197da20647b56891732adbad",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.249,
+          "retry_archive_sha256": "3e990dc8b53a3e6789880985f2ca9127a9d9417b45eb0da174a2d0cccb59c842",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      },
+      "new": {
+        "empty_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.856,
+          "retry_archive_sha256": "83ffc0ddeafae086224581fbdcbd68a065e627383f5641933785e34125102fbc",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.669,
+          "retry_archive_sha256": "61b6875738757537afdcc12bce388ae7212793c4eb6d63652184abc16527a80a",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      }
+    },
+    {
+      "new": {
+        "empty_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.358,
+          "retry_archive_sha256": "875fd127c336c148959a4d235271541f0010e46c16396c174d5dcd72f9151dca",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.368,
+          "retry_archive_sha256": "1ac3331791e5b0bcacab20c59aa3f455c19ac85dd287b75f62e7e9c7901778ad",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      },
+      "old": {
+        "empty_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.283,
+          "retry_archive_sha256": "93bf86106ef87b8edb012f8e0e0b65d1349bdd6812e77d7a7e70682fbebfdba8",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.242,
+          "retry_archive_sha256": "702e110e9b7ed3ca4a8a5b72496762bfa22faa4ef074f5e2d3d4c97fb64f31dd",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      }
+    },
+    {
+      "old": {
+        "empty_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.351,
+          "retry_archive_sha256": "698dc4f95e570869a5e289fae969b8880752cb06d6030fa1d6f012a240d562b2",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 2
+          },
+          "scan_ms": 0.581,
+          "retry_archive_sha256": "b5a359ce4fcd83d7df693f16b19813b1a7d3b13111f5b6359e69b0836d014115",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      },
+      "new": {
+        "empty_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.427,
+          "retry_archive_sha256": "ddfa661dc52a4428ca5688a114a939779f58290e8b3d8c72587a4f962d112a43",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        },
+        "partial_write": {
+          "scan": {
+            "retired": 1,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "repeat": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.582,
+          "retry_archive_sha256": "a60b0950426d36991be6fe0acd0a31ddff7a71465296c6f582b3a480c26e1d80",
+          "files_verified": 12,
+          "balances_minor": {
+            "EUR": 3724902,
+            "USD": 3360135
+          }
+        }
+      }
+    }
+  ]
+}
