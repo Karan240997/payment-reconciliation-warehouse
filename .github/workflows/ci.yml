@@ -330,3 +330,5 @@ jobs:
         run: PYTHONPATH=. python tests/marker_unlink_drill.py audit
       - name: Recover interrupted initial staging and retry publication
         run: PYTHONPATH=. python tests/initial_marker_drill.py audit
+      - name: Recover empty and partial pending markers and replay retried archives
+        run: PYTHONPATH=. python tests/initial_marker_drill.py audit --interrupted-write

@@ -10,6 +10,7 @@ import stat
 from uuid import uuid4
 
 
+PENDING_MARKER = ".capture-target.pending"
 RETIREMENT_ATTR = "user.recon.capture-retirement-v1"
 ATTR_UNAVAILABLE = {errno.ENOTSUP, errno.ENOSYS, errno.EPERM, errno.EACCES}
 
@@ -45,7 +46,9 @@ def capture_stage(destination):
         try:
             fcntl.flock(lease, fcntl.LOCK_EX)
             stamp_stage(stage, destination)
-            (stage / ".capture-target").write_bytes(os.fsencode(destination.name))
+            pending = stage / PENDING_MARKER
+            pending.write_bytes(os.fsencode(destination.name))
+            pending.rename(stage / ".capture-target")
         except BaseException:
             os.close(lease)
             shutil.rmtree(stage)
@@ -91,8 +94,8 @@ def retire_stage(stage, destination):
         stage.rmdir()
 
 
-def finish_empty_retirement(stage, destination, lease):
-    """Only rmdir a leased inode with matching evidence. Never remove children."""
+def finish_unmarked_stage(stage, destination, lease):
+    """Recover an empty stage or its sole unpublished marker under the lease."""
     if not hasattr(os, "getxattr"):
         return False
     try:
@@ -103,6 +106,21 @@ def finish_empty_retirement(stage, destination, lease):
         raise
     if target != retirement_tag(destination, os.fstat(lease)):
         return False
+    pending = stage / PENDING_MARKER
+    try:
+        info = pending.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        expected = os.fsencode(destination.name)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > len(expected):
+            return False
+        with os.scandir(stage) as children:
+            if any(entry.name != PENDING_MARKER for entry in children):
+                return False
+        if not expected.startswith(pending.read_bytes()):
+            return False
+        pending.unlink()
     with creation_lock(stage.parent):
         try:
             stage.rmdir()
@@ -142,7 +160,7 @@ def clean_stages(destination):
                 marked = (stat.S_ISREG(marker.lstat().st_mode)
                           and marker.read_bytes() == os.fsencode(destination.name))
             except FileNotFoundError:
-                recovered = finish_empty_retirement(stage, destination, lease)
+                recovered = finish_unmarked_stage(stage, destination, lease)
                 counts["retired" if recovered else "unrecognized"] += 1
                 continue
             if marked:
