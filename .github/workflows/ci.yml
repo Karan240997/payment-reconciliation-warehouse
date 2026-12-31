@@ -287,6 +287,8 @@ jobs:
           cmp evidence/fork-pins.json audit/fork-pins.json
           PYTHONPATH=. python tests/fork_controls.py audit > audit/fork-controls.json
           cmp evidence/fork-controls.json audit/fork-controls.json
+      - name: Race two cleaners and two publishers at a complete pending marker
+        run: PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1
   authority-auditor:
     needs: prove
     runs-on: ubuntu-latest

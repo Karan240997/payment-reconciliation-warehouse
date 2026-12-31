@@ -1,0 +1,83 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "blocked_cleaners": 2,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "cleanup_ms": 87.166,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "8ef78f6e6078c3b2061439a3a1b43cc90e0d41237947f0fc175b66aa6564edb1",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "blocked_cleaners": 2,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "cleanup_ms": 234.024,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "4afb8b2137ae2e9c7a97eb29918a19f7abc33d0cbc25e4f7a3d868fb2269e1e5",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "blocked_cleaners": 2,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "cleanup_ms": 81.004,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "e113dc355144e484c2367b0b94f779fa3809bf2ac542e78c1df1ad96ca526032",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}

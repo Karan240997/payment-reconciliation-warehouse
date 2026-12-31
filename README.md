@@ -701,3 +701,18 @@ PYTHONPATH=. python tests/initial_marker_drill.py out/chain --interrupted-write 
 ```
 
 [Paired observations](evidence/interrupted-marker-write.json)
+
+Run the concurrent cleanup drill against the synthetic fork fixture:
+
+```sh
+PYTHONPATH=. python tests/pending_marker_race.py out/chain --trials 3
+```
+
+A publisher pauses after writing the complete pending marker and before its
+rename. Two cleaners each probe the occupied parent lock before the publisher
+is killed. The first cleaner to acquire the stage lease waits for the other
+cleaner to report an active lease. Two retry publishers then meet at the real
+exclusive archive link. Each trial checks the winning receipt, recovered
+financial files, both balances, and a separate destination's staging file.
+Reported cleanup time spans SIGKILL through both cleaner process exits and
+includes synchronization and scheduler delay. [Trial results](evidence/pending-marker-race.json)
