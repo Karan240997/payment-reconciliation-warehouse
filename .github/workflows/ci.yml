@@ -289,6 +289,10 @@ jobs:
           cmp evidence/fork-controls.json audit/fork-controls.json
       - name: Race two cleaners and two publishers at a complete pending marker
         run: PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1
+      - name: Recover an interrupted cleaner with a fresh or surviving scanner
+        run: |
+          PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --cleaner-death fresh
+          PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --cleaner-death survivor
   authority-auditor:
     needs: prove
     runs-on: ubuntu-latest
