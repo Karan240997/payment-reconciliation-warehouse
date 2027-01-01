@@ -1,0 +1,74 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "schedule": "survivor",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 61.238,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "73d134b853b399bdd34a2a0d3b02356152bd6b75e6aebabc8797e11842a0ec3e",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "schedule": "survivor",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 83.708,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "7fc527d0349dd32be3e11f03e1028e6bcf6363d3174eca69897e8197541bc0e8",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "schedule": "survivor",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 69.227,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "5cbcf69750e743ca006f56b39d8f8cf9bd5cae00b89f85306b35852a65b5d9ab",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}

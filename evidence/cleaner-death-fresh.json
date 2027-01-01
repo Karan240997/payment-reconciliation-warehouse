@@ -1,0 +1,89 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "schedule": "fresh",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 807.275,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "6f2724d33e82334c1544235e762759840b3bf8a06bd8a76b60e5901cda07ac00",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "schedule": "fresh",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 299.751,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "0ceebcb32b2f4bdd41c39c8ba54a1c001ac014dc606956fa0b06c2d2e18ab4ee",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "schedule": "fresh",
+      "empty_stamped_residual": true,
+      "busy_lease_observed": true,
+      "cleaner_results": [
+        {
+          "retired": 0,
+          "active": 1,
+          "unrecognized": 0
+        },
+        {
+          "retired": 1,
+          "active": 0,
+          "unrecognized": 0
+        }
+      ],
+      "recovery_ms": 327.65,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "ce3d9f48df0030455528ca9c155faf08ef1359bc713ae6e0250b5b70800bf9b6",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """Coordinate two cleaner processes and two retry publishers at real lock/link boundaries."""
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+from functools import partial
 import errno
 import fcntl
 import json
@@ -98,7 +99,81 @@ def finish(process, expected=0):
         raise AssertionError(f"{process.name}: expected exit {expected}, observed {process.exitcode}")
 
 
-def trial(folder, registry, request, pins, target, baseline):
+def pause_after_unlink(target, unlinked):
+    unlink = Path.unlink
+
+    def stop(path, *args, **kwargs):
+        result = unlink(path, *args, **kwargs)
+        if path.name == staging.PENDING_MARKER:
+            unlinked.set()
+            signal.pause()
+            raise AssertionError("paused cleaner resumed")
+        return result
+
+    with patch.object(Path, "unlink", stop):
+        staging.clean_stages(target)
+
+
+def scan_once(target, results, discovered=None, release=None):
+    # For a survivor, freeze after discovery and before it tries to claim the lease.
+    creation_lock = staging.creation_lock
+
+    @contextmanager
+    def gate(parent):
+        if discovered is not None and not discovered.is_set():
+            discovered.set()
+            if not release.wait(60):
+                raise TimeoutError("surviving scanner was not released")
+        with creation_lock(parent):
+            yield
+
+    with patch.object(staging, "creation_lock", gate):
+        results.put(staging.clean_stages(target))
+
+
+def interrupt_cleaner(ctx, stack, target, stage, original, schedule):
+    original.kill()
+    finish(original, -signal.SIGKILL)
+    unlinked = ctx.Event()
+    winner = start(ctx, stack, pause_after_unlink, (target, unlinked))
+    assert unlinked.wait(60), "winner missed post-unlink boundary"
+    assert not list(stage.iterdir()) and not target.exists()
+    with staging.directory_fd(stage) as fd:
+        assert os.getxattr(fd, staging.RETIREMENT_ATTR) == staging.retirement_tag(target, os.fstat(fd))
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            pass
+        else:
+            raise AssertionError("winning cleaner did not hold the lease")
+
+    counts, results = [], ctx.Queue()
+    release = ctx.Event()
+    if schedule == "survivor":
+        discovered = ctx.Event()
+        contender = start(ctx, stack, scan_once, (target, results, discovered, release))
+        assert discovered.wait(60), "surviving scanner never encountered the residual"
+    else:
+        contender = start(ctx, stack, scan_once, (target, results))
+        finish(contender)
+        counts.append(results.get(timeout=5))
+        assert counts[-1] == dict(active=1, retired=0, unrecognized=0)
+    begin = monotonic_ns()
+    winner.kill()
+    finish(winner, -signal.SIGKILL)
+    if schedule == "fresh":
+        contender = start(ctx, stack, scan_once, (target, results))
+    else:
+        release.set()
+    finish(contender)
+    recovery_ms = (monotonic_ns() - begin) / 1e6
+    counts.append(results.get(timeout=5))
+    assert counts[-1] == dict(active=0, retired=1, unrecognized=0)
+    return dict(schedule=schedule, empty_stamped_residual=True, busy_lease_observed=True,
+                cleaner_results=counts, recovery_ms=round(recovery_ms, 3))
+
+
+def trial(folder, registry, request, pins, target, baseline, cleaner_death=None):
     ctx = get_context("spawn")
     target.parent.mkdir()
     args = (folder, EVIDENCE / "statements", registry, target)
@@ -113,19 +188,23 @@ def trial(folder, registry, request, pins, target, baseline):
         stage, = target.parent.glob(staging.stage_prefix(target) + "*")
         assert [entry.name for entry in stage.iterdir()] == [staging.PENDING_MARKER]
         assert not target.exists()
-        blocked = [ctx.Event(), ctx.Event()]
-        contender_done, scans = ctx.Event(), ctx.Queue()
-        cleaners = [start(ctx, stack, clean, (target, gate, contender_done, scans)) for gate in blocked]
-        assert all(gate.wait(60) for gate in blocked), "both cleaners must encounter the occupied parent lock"
-        begin = monotonic_ns()
-        original.kill()
-        finish(original, -signal.SIGKILL)
-        for cleaner in cleaners:
-            finish(cleaner)
-        cleanup_ms = (monotonic_ns() - begin) / 1e6
-        counts = sorted([scans.get(timeout=5) for _ in cleaners], key=lambda result: result["retired"])
-        assert counts == [dict(active=1, retired=0, unrecognized=0),
-                          dict(active=0, retired=1, unrecognized=0)]
+        if cleaner_death is not None:
+            observations = interrupt_cleaner(ctx, stack, target, stage, original, cleaner_death)
+        else:
+            blocked = [ctx.Event(), ctx.Event()]
+            contender_done, scans = ctx.Event(), ctx.Queue()
+            cleaners = [start(ctx, stack, clean, (target, gate, contender_done, scans)) for gate in blocked]
+            assert all(gate.wait(60) for gate in blocked), "both cleaners must encounter the occupied parent lock"
+            begin = monotonic_ns()
+            original.kill()
+            finish(original, -signal.SIGKILL)
+            for cleaner in cleaners:
+                finish(cleaner)
+            cleanup_ms = (monotonic_ns() - begin) / 1e6
+            counts = sorted([scans.get(timeout=5) for _ in cleaners], key=lambda result: result["retired"])
+            assert counts == [dict(active=1, retired=0, unrecognized=0),
+                              dict(active=0, retired=1, unrecognized=0)]
+            observations = dict(blocked_cleaners=len(blocked), cleaner_results=counts, cleanup_ms=round(cleanup_ms, 3))
         assert not stage.exists() and not target.exists()
         assert staging.clean_stages(target) == dict(active=0, retired=0, unrecognized=0)
         barrier, outcomes = ctx.Barrier(2), ctx.Queue()
@@ -141,8 +220,7 @@ def trial(folder, registry, request, pins, target, baseline):
     replay = recovery.replay(target, receipt, pins["combined"], "2026-01-01T00:09:00Z")
     balances = replay["selected"]["deposits_minor_by_currency"]
     assert balances == {"EUR": 3724902, "USD": 3360135}
-    return dict(blocked_cleaners=len(blocked), cleaner_results=counts, cleanup_ms=round(cleanup_ms, 3),
-                retry_outcomes=sorted(outcomes_by_name), archive_sha256=receipt["archive"],
+    return dict(**observations, retry_outcomes=sorted(outcomes_by_name), archive_sha256=receipt["archive"],
                 files_verified=len(request["files"]), balances_minor=balances)
 
 
@@ -150,9 +228,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--trials", type=int, default=3)
+    parser.add_argument("--cleaner-death", choices=["fresh", "survivor"],
+                        help="kill the winning cleaner between unlink and rmdir")
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
-    rows = [run(args.folder, None, trial) for _ in range(args.trials)]
+    scenario = partial(trial, cleaner_death=args.cleaner_death)
+    rows = [run(args.folder, None, scenario) for _ in range(args.trials)]
     print(json.dumps(dict(inventory=rows[0]["inventory"],
                           trials=[row["pairs"][0]["new"] for row in rows]), indent=2))

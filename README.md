@@ -716,3 +716,22 @@ exclusive archive link. Each trial checks the winning receipt, recovered
 financial files, both balances, and a separate destination's staging file.
 Reported cleanup time spans SIGKILL through both cleaner process exits and
 includes synchronization and scheduler delay. [Trial results](evidence/pending-marker-race.json)
+
+To test a second failure during recovery, run each cleaner-death schedule on
+the synthetic fork fixture:
+
+```sh
+PYTHONPATH=. python tests/pending_marker_race.py out/chain --trials 3 --cleaner-death fresh
+PYTHONPATH=. python tests/pending_marker_race.py out/chain --trials 3 --cleaner-death survivor
+```
+
+Both runs stop the winning cleaner after it unlinks the pending marker and
+before it removes the directory. An independent descriptor checks the inode
+stamp and the occupied lease. In the fresh schedule a contender observes
+the lease and exits before the winner is killed. In the survivor schedule
+the contender has already discovered the residual and waits to claim it.
+The measured interval starts at the cleaner kill and ends when the recovering
+process exits. It includes process startup for the fresh case. Both runs check
+the unrelated stage, repeated cleanup, exclusive archive installation, and
+the financial replay. [Fresh results](evidence/cleaner-death-fresh.json) ·
+[Survivor results](evidence/cleaner-death-survivor.json)
