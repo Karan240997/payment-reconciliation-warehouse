@@ -735,3 +735,24 @@ process exits. It includes process startup for the fresh case. Both runs check
 the unrelated stage, repeated cleanup, exclusive archive installation, and
 the financial replay. [Fresh results](evidence/cleaner-death-fresh.json) ·
 [Survivor results](evidence/cleaner-death-survivor.json)
+
+To exercise the ownership check after cleaner death, run the missing-stamp
+and foreign-stamp drills on the synthetic fork fixture:
+
+```sh
+PYTHONPATH=. python tests/pending_marker_race.py out/chain --trials 3 --damage-stamp missing
+PYTHONPATH=. python tests/pending_marker_race.py out/chain --trials 3 --damage-stamp foreign
+```
+
+Each trial verifies the stamped inode independently while the winning
+cleaner holds the lease. After the cleaner dies, the drill removes or
+replaces the stamp. Two fresh processes scan the residual. Each must report
+it as unrecognized and preserve both the directory and its observed attribute
+state. The fixture retains the original descriptor for a simulated operator
+disposition, checks that a different empty inode is refused, then takes the
+exclusive lease and removes the original empty directory. Ordinary automatic
+cleanup has no access to this independent proof. Scan timings cover the
+cleanup call inside each process and exclude interpreter startup. Both retry
+publishers still compete at the archive link and the winning receipt is
+verified against the financial replay. [Missing stamp](evidence/missing-stamp.json)
+· [Foreign stamp](evidence/foreign-stamp.json)

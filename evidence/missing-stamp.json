@@ -1,0 +1,107 @@
+{
+  "inventory": "e314b3d84e73ef490310293061b87e7de32fae3ac43b3ab824b5b24040b084db",
+  "trials": [
+    {
+      "stamp_fault": "missing",
+      "automatic_scans": [
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.308
+        },
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.369
+        }
+      ],
+      "wrong_inode_rejected": true,
+      "fixture_dispositions": 1,
+      "empty_stamped_residual_before_fault": true,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "5b266ccfe11ca52d1d984956173dcc86b1f03435c5cd2aaa14a67758dcf0ec49",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "stamp_fault": "missing",
+      "automatic_scans": [
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.353
+        },
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.365
+        }
+      ],
+      "wrong_inode_rejected": true,
+      "fixture_dispositions": 1,
+      "empty_stamped_residual_before_fault": true,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "001ebba12febb69602e334ef45c94486bc41cbf245f2d4c1151ea09622052b19",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    },
+    {
+      "stamp_fault": "missing",
+      "automatic_scans": [
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.325
+        },
+        {
+          "counts": {
+            "retired": 0,
+            "active": 0,
+            "unrecognized": 1
+          },
+          "scan_ms": 0.255
+        }
+      ],
+      "wrong_inode_rejected": true,
+      "fixture_dispositions": 1,
+      "empty_stamped_residual_before_fault": true,
+      "retry_outcomes": [
+        "duplicate",
+        "published"
+      ],
+      "archive_sha256": "236712dfd9dad06c61aad1acaa5edf67228f86d6ae04dd729894c300f2222772",
+      "files_verified": 12,
+      "balances_minor": {
+        "EUR": 3724902,
+        "USD": 3360135
+      }
+    }
+  ]
+}
