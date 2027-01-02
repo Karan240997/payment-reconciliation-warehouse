@@ -131,21 +131,75 @@ def scan_once(target, results, discovered=None, release=None):
         results.put(staging.clean_stages(target))
 
 
-def interrupt_cleaner(ctx, stack, target, stage, original, schedule):
+def dispose_fixture_stage(stage, observed_fd):
+    """Fixture-only disposition based on a still-open, independently verified inode."""
+    with staging.creation_lock(stage.parent):
+        if not os.path.samestat(os.fstat(observed_fd), stage.lstat()):
+            raise ValueError("stage identity changed")
+        fcntl.flock(observed_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            stage.rmdir()  # The kernel also requires an empty directory.
+        finally:
+            fcntl.flock(observed_fd, fcntl.LOCK_UN)
+
+
+def scan_damaged(target, results):
+    start_ns = monotonic_ns()
+    counts = staging.clean_stages(target)
+    results.put((counts, round((monotonic_ns() - start_ns) / 1e6, 3)))
+
+
+def exercise_stamp_loss(ctx, stack, target, stage, observed_fd, fault):
+    foreign = b"fixture:another-stage"
+    if fault == "missing":
+        os.removexattr(observed_fd, staging.RETIREMENT_ATTR)
+    else:
+        os.setxattr(observed_fd, staging.RETIREMENT_ATTR, foreign)
+    scans = []
+    results = ctx.Queue()
+    for _ in range(2):
+        finish(start(ctx, stack, scan_damaged, (target, results)))
+        counts, elapsed_ms = results.get(timeout=5)
+        assert counts == dict(active=0, retired=0, unrecognized=1)
+        assert os.path.samestat(stage.lstat(), os.fstat(observed_fd))
+        assert not list(stage.iterdir()) and not target.exists()
+        if fault == "missing":
+            assert staging.RETIREMENT_ATTR not in os.listxattr(observed_fd)
+        else:
+            assert os.getxattr(observed_fd, staging.RETIREMENT_ATTR) == foreign
+        scans.append(dict(counts=counts, scan_ms=elapsed_ms))
+
+    # A second empty directory demonstrates why an operator needs the original pin.
+    other = stage.parent / "disposition-control"
+    other.mkdir()
+    try:
+        dispose_fixture_stage(other, observed_fd)
+    except ValueError as exc:
+        assert str(exc) == "stage identity changed"
+    else:
+        raise AssertionError("operator disposition accepted a different inode")
+    assert other.is_dir()
+    dispose_fixture_stage(stage, observed_fd)
+    assert not stage.exists() and other.is_dir()
+    return dict(stamp_fault=fault, automatic_scans=scans, wrong_inode_rejected=True,
+                fixture_dispositions=1, empty_stamped_residual_before_fault=True)
+
+
+def interrupt_cleaner(ctx, stack, target, stage, original, schedule, stamp_fault=None):
     original.kill()
     finish(original, -signal.SIGKILL)
     unlinked = ctx.Event()
     winner = start(ctx, stack, pause_after_unlink, (target, unlinked))
     assert unlinked.wait(60), "winner missed post-unlink boundary"
     assert not list(stage.iterdir()) and not target.exists()
-    with staging.directory_fd(stage) as fd:
-        assert os.getxattr(fd, staging.RETIREMENT_ATTR) == staging.retirement_tag(target, os.fstat(fd))
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            pass
-        else:
-            raise AssertionError("winning cleaner did not hold the lease")
+    fd = stack.enter_context(staging.directory_fd(stage))
+    assert os.getxattr(fd, staging.RETIREMENT_ATTR) == staging.retirement_tag(target, os.fstat(fd))
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        pass
+    else:
+        raise AssertionError("winning cleaner did not hold the lease")
 
     counts, results = [], ctx.Queue()
     release = ctx.Event()
@@ -161,6 +215,8 @@ def interrupt_cleaner(ctx, stack, target, stage, original, schedule):
     begin = monotonic_ns()
     winner.kill()
     finish(winner, -signal.SIGKILL)
+    if stamp_fault:
+        return exercise_stamp_loss(ctx, stack, target, stage, fd, stamp_fault)
     if schedule == "fresh":
         contender = start(ctx, stack, scan_once, (target, results))
     else:
@@ -173,7 +229,7 @@ def interrupt_cleaner(ctx, stack, target, stage, original, schedule):
                 cleaner_results=counts, recovery_ms=round(recovery_ms, 3))
 
 
-def trial(folder, registry, request, pins, target, baseline, cleaner_death=None):
+def trial(folder, registry, request, pins, target, baseline, cleaner_death=None, stamp_fault=None):
     ctx = get_context("spawn")
     target.parent.mkdir()
     args = (folder, EVIDENCE / "statements", registry, target)
@@ -188,8 +244,8 @@ def trial(folder, registry, request, pins, target, baseline, cleaner_death=None)
         stage, = target.parent.glob(staging.stage_prefix(target) + "*")
         assert [entry.name for entry in stage.iterdir()] == [staging.PENDING_MARKER]
         assert not target.exists()
-        if cleaner_death is not None:
-            observations = interrupt_cleaner(ctx, stack, target, stage, original, cleaner_death)
+        if cleaner_death or stamp_fault:
+            observations = interrupt_cleaner(ctx, stack, target, stage, original, cleaner_death or "fresh", stamp_fault)
         else:
             blocked = [ctx.Event(), ctx.Event()]
             contender_done, scans = ctx.Event(), ctx.Queue()
@@ -228,12 +284,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--trials", type=int, default=3)
-    parser.add_argument("--cleaner-death", choices=["fresh", "survivor"],
+    faults = parser.add_mutually_exclusive_group()
+    faults.add_argument("--cleaner-death", choices=["fresh", "survivor"],
                         help="kill the winning cleaner between unlink and rmdir")
+    faults.add_argument("--damage-stamp", choices=["missing", "foreign"],
+                        help="invalidate ownership evidence after cleaner death and test manual disposition")
     args = parser.parse_args()
     if args.trials < 1:
         parser.error("--trials must be positive")
-    scenario = partial(trial, cleaner_death=args.cleaner_death)
+    scenario = partial(trial, cleaner_death=args.cleaner_death, stamp_fault=args.damage_stamp)
     rows = [run(args.folder, None, scenario) for _ in range(args.trials)]
     print(json.dumps(dict(inventory=rows[0]["inventory"],
                           trials=[row["pairs"][0]["new"] for row in rows]), indent=2))

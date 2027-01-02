@@ -293,6 +293,10 @@ jobs:
         run: |
           PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --cleaner-death fresh
           PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --cleaner-death survivor
+      - name: Preserve unrecognized stages after ownership stamp loss
+        run: |
+          PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --damage-stamp missing
+          PYTHONPATH=. python tests/pending_marker_race.py audit --trials 1 --damage-stamp foreign
   authority-auditor:
     needs: prove
     runs-on: ubuntu-latest
